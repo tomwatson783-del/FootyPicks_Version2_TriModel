@@ -830,7 +830,7 @@ button.added{background:#31bd8b!important;border:2px solid #9affd8!important;col
 <section id="test" hidden>
  <h2>Prediction Test</h2>
  
- <span class="fp-test-scope">Test scope: <strong>All 17 retained leagues</strong></span><select id="fpTestLeague" hidden aria-hidden="true"><option value="all">All leagues</option></select> <button class="btn" id="runTest">Run historical model test</button> <button class="btn secondary" id="cancelTest" style="display:none">Cancel test</button><div class="panel" id="fpTestUnifiedResults"><h3>Prediction accuracy</h3><div id="fpUnifiedTestDashboard" class="fp-dashboard" aria-live="polite"><div class="panel muted">Run Model Test to view results.</div></div><div id="fpSequentialAudit" class="panel">Run the historical test to review league and MM2 accuracy and manually set ON/OFF.</div><details class="fp-advanced"><summary>Detailed validation</summary><div id="fpAdaptiveResults">Run the test to view results.</div><div class="panel" style="margin:10px 0"><strong>Restore previous Model Test JSON</strong><p class="muted smalltext">Import a completed report without rerunning history. This restores accuracy results only — never BET ON/OFF or MM2 controls.</p><input type="file" id="fpImportModelJson" accept=".json,.txt,application/json,text/plain"/><p id="fpRestoreStatus" class="muted smalltext">Prior audited results are included as a reference in this HTML.</p></div><button class="btn secondary" type="button" id="fpCopyFullReport" onclick="(async()=>{const t=document.getElementById('fpAdaptiveReport');const b=document.getElementById('fpCopyFullReport');try{await navigator.clipboard.writeText(t.value);b.textContent='Copied full JSON ✓'}catch(e){t.focus();t.select();b.textContent='Select JSON and copy manually'}})()">Copy complete JSON</button> <span class="muted smalltext" id="fpJsonExportStatus">Full report appears after test completes</span><textarea id="fpAdaptiveReport" readonly aria-label="Prediction validation JSON report" style="width:100%;min-height:100px;margin-top:10px;font-size:11px"></textarea></details><div id="fpPerfDashboard" hidden><div id="fpPerfStage"></div><div id="fpPerfBar"></div><div id="fpPerfCounts"></div><div id="fpPerfClock"></div><div id="fpPerfLog"></div></div></div><div id="outcomeCompare" hidden></div><div id="confidenceCompare" hidden></div><div id="testStatus" class="muted smalltext" style="margin:10px 0"></div><div hidden aria-hidden="true" id="xgCoveragePanel"><div id="xgCoverageSummary"></div><div id="xgCoverageTable"></div></div><details class="panel fp-advanced" hidden><summary><strong>Full optimisation results</strong></summary><div id="testResults"></div></details>
+ <span class="fp-test-scope">Test scope: <strong>All 20 retained leagues</strong></span><select id="fpTestLeague" hidden aria-hidden="true"><option value="all">All leagues</option></select> <button class="btn" id="runTest">Run historical model test</button> <button class="btn secondary" id="cancelTest" style="display:none">Cancel test</button><div class="panel" id="fpTestUnifiedResults"><h3>Prediction accuracy</h3><div id="fpUnifiedTestDashboard" class="fp-dashboard" aria-live="polite"><div class="panel muted">Run Model Test to view results.</div></div><div id="fpSequentialAudit" class="panel">Run the historical test to review league and MM2 accuracy and manually set ON/OFF.</div><details class="fp-advanced"><summary>Detailed validation</summary><div id="fpAdaptiveResults">Run the test to view results.</div><div class="panel" style="margin:10px 0"><strong>Restore previous Model Test JSON</strong><p class="muted smalltext">Import a completed report without rerunning history. This restores accuracy results only — never BET ON/OFF or MM2 controls.</p><input type="file" id="fpImportModelJson" accept=".json,.txt,application/json,text/plain"/><p id="fpRestoreStatus" class="muted smalltext">Prior audited results are included as a reference in this HTML.</p></div><button class="btn secondary" type="button" id="fpCopyFullReport" onclick="(async()=>{const t=document.getElementById('fpAdaptiveReport');const b=document.getElementById('fpCopyFullReport');try{await navigator.clipboard.writeText(t.value);b.textContent='Copied full JSON ✓'}catch(e){t.focus();t.select();b.textContent='Select JSON and copy manually'}})()">Copy complete JSON</button> <span class="muted smalltext" id="fpJsonExportStatus">Full report appears after test completes</span><textarea id="fpAdaptiveReport" readonly aria-label="Prediction validation JSON report" style="width:100%;min-height:100px;margin-top:10px;font-size:11px"></textarea></details><div id="fpPerfDashboard" hidden><div id="fpPerfStage"></div><div id="fpPerfBar"></div><div id="fpPerfCounts"></div><div id="fpPerfClock"></div><div id="fpPerfLog"></div></div></div><div id="outcomeCompare" hidden></div><div id="confidenceCompare" hidden></div><div id="testStatus" class="muted smalltext" style="margin:10px 0"></div><div hidden aria-hidden="true" id="xgCoveragePanel"><div id="xgCoverageSummary"></div><div id="xgCoverageTable"></div></div><details class="panel fp-advanced" hidden><summary><strong>Full optimisation results</strong></summary><div id="testResults"></div></details>
   <details class="panel fp-advanced" hidden><summary><strong>SELECT and confidence results</strong></summary><div id="integratedTest" class="panel" style="margin-top:14px">Run Model Test for outcome accuracy, SELECT precision/coverage and confidence reliability.</div>
   <div id="drawSelectionTest" class="panel" style="margin-top:14px">Run Model Test to assess whether draw selections improve precision.</div></details>
   <div id="fpLegacyDiagnostics" hidden>  <details class="panel fp-advanced"><summary><strong>Detailed diagnostics</strong></summary><h3>Confidence Analysis</h3><div class="panel"><div class="controls"><div><label>Confidence</label><select id="analysisConfidence"><option value="all">All</option></select></div><div><label>Risk</label><select id="analysisRisk"><option value="all">All</option><option>low</option><option>medium</option><option>high</option></select></div><div><label>Outcome</label><select id="analysisOutcome"><option value="all">All</option><option>H</option><option>D</option><option>A</option></select></div><div><label>Window set</label><select id="analysisWindow"><option value="all">All</option><option value="0">15/10/5</option><option value="1">10/6/3</option><option value="2">8/5/3</option></select></div><div><label>Weighting</label><select id="analysisWeight"><option value="all">All</option><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div><div><label>League</label><select id="analysisLeague"><option value="all">All</option></select></div><div><label>Look back (days)</label><select id="analysisDays"><option value="0">All</option><option value="30">30</option><option value="90">90</option><option value="365">365</option></select></div></div><button class="btn secondary" id="analysisRefresh">Refresh analysis</button><div id="analysisResults"></div></div>
@@ -856,7 +856,7 @@ button.added{background:#31bd8b!important;border:2px solid #9affd8!important;col
   <div style="margin-top:12px"><label for="windowChoice">Recent-form windows</label><select id="windowChoice"><option value="0">15 / 10 / 5</option><option value="1">10 / 6 / 3</option><option value="2">8 / 5 / 3</option></select></div><div style="margin-top:12px"><label for="minSample">Minimum test matches before Auto changes model</label><select id="minSample"><option value="50">50 matches</option><option value="100" selected>100 matches</option><option value="150">150 matches</option><option value="200">200 matches</option></select></div>
   <p class="muted smalltext">Auto uses Brier score, which measures the accuracy of all three outcome probabilities. If there are too few eligible test matches, Auto falls back to your manual model.</p>
   <div style="display:none"><h3 style="margin-top:16px">Hybrid prediction foundation</h3><p class="muted smalltext">Blend team-first attacking/defensive performance with the original league-normalised estimate. 100% reproduces the existing model; 0% uses only team-first xG. Model Test checks 0–100% in 5% steps.</p><label for="leagueInfluenceChoice">League-based influence</label><select id="leagueInfluenceChoice"><option value="0">0% league / 100% team</option><option value="5">5% league / 95% team</option><option value="10">10% league / 90% team</option><option value="15">15% league / 85% team</option><option value="20">20% league / 80% team</option><option value="25">25% league / 75% team</option><option value="30">30% league / 70% team</option><option value="35">35% league / 65% team</option><option value="40">40% league / 60% team</option><option value="45">45% league / 55% team</option><option value="50">50% league / 50% team</option><option value="55">55% league / 45% team</option><option value="60">60% league / 40% team</option><option value="65">65% league / 35% team</option><option value="70">70% league / 30% team</option><option value="75">75% league / 25% team</option><option value="80">80% league / 20% team</option><option value="85">85% league / 15% team</option><option value="90">90% league / 10% team</option><option value="95">95% league / 5% team</option><option value="100">100% league / 0% team</option></select><h3 style="margin-top:16px">Historical xG &amp; finishing — automatic</h3><p class="muted smalltext">ESPN match summaries are checked automatically for actual historical xG. Where adequate xG is missing, the standard prediction remains unchanged. Model Test evaluates the influence weights and recommends changes only when supported by historical evidence. No imports or manual statistics.</p><div class="controls"><div><label for="historicalXgChoice">Historical xG influence (Model Test recommended)</label><select id="historicalXgChoice"></select></div><div><label for="finishingChoice">Finishing efficiency influence (Model Test recommended)</label><select id="finishingChoice"></select></div></div><div id="xgImportStatus" class="muted smalltext">Historical xG availability not checked yet.</div><div id="xgTestResult" class="notice" style="margin:10px 0">Run Model Test to evaluate available historical xG automatically.</div></div><h3 style="display:none">Legacy outcome boundary inputs (superseded by model draw gap)</h3><p class="muted smalltext">Predicted goals determine HOME / DRAW / AWAY. Model Test compares these boundaries for outcome accuracy before assessing SELECT precision.</p><div class="controls"><div><label>HOME / DRAW xG gap</label><input id="predictionHomeBoundaryChoice" type="number" min="0" max="1.5" step="0.05" value="0.25"></div><div><label>AWAY / DRAW xG gap</label><input id="predictionAwayBoundaryChoice" type="number" min="0" max="1.5" step="0.05" value="0.25"></div></div><h3 style="margin-top:16px">Selection thresholds</h3><p class="muted smalltext">Minimum predicted-goals advantage required for SELECT. Predicted outcome comes directly from the signed goal difference and the trained draw band.</p><div class="controls"><div><label for="homeGapChoice">Home-win xG gap</label><input id="homeGapChoice" type="number" min="0.05" max="2" step="0.05" value="0.50"></div><div><label for="awayGapChoice">Away-win xG gap</label><input id="awayGapChoice" type="number" min="0.05" max="2" step="0.05" value="0.50"></div></div><div id="settingsOutcomeRecommendation" class="notice" style="margin:10px 0">Run Model Test to compare your settings with a recommendation.</div>
- <div class="panel" style="margin:12px 0"><label for="fpMinSelectCoverage"><strong>Minimum SELECT coverage for automatic recommendations (%)</strong></label><input id="fpMinSelectCoverage" type="number" min="1" max="60" step="0.5" value="12" style="max-width:110px"><p class="muted smalltext">Default 12%. Lower coverage permits stricter, potentially more accurate selections. Candidates must still pass chronological holdout precision, sample-size and outcome checks. Does not force approval or change prediction probabilities.</p></div><div style="margin-top:12px"><label for="selectionMethodChoice">Winner selection method (Model Test recommended)</label><select id="selectionMethodChoice"><option value="gap">xG gap</option><option value="prob">Win probability</option><option value="combined">xG gap AND win probability</option></select><label for="minimumStabilityChoice">Minimum agreement across form windows for SELECT</label><select id="minimumStabilityChoice"><option value="0">Not required</option><option value="0.67">At least two of three windows</option><option value="1">All three windows</option></select><label for="winProbChoice">Minimum win probability (probability / combined modes)</label><select id="winProbChoice"><option value="0.40">40%</option><option value="0.45">45%</option><option value="0.50">50%</option><option value="0.55">55%</option><option value="0.60">60%</option><option value="0.65">65%</option><option value="0.70">70%</option></select></div>
+ <div class="panel" style="margin:12px 0"><label for="fpMinSelectCoverage"><strong>Minimum SELECT coverage for automatic recommendations (%)</strong></label><input id="fpMinSelectCoverage" type="number" min="1" max="60" step="0.5" value="12" style="max-width:110px"><p class="muted smalltext">Default 12%. Lower coverage permits stricter, potentially more accurate selections. Candidates must still pass chronological holdout precision, sample-size and outcome checks. Does not force approval or change prediction probabilities.</p></div><div hidden style="margin-top:12px"><label for="selectionMethodChoice">Winner selection method (Model Test recommended)</label><select id="selectionMethodChoice"><option value="gap">xG gap</option><option value="prob">Win probability</option><option value="combined">xG gap AND win probability</option></select><label for="minimumStabilityChoice">Minimum agreement across form windows for SELECT</label><select id="minimumStabilityChoice"><option value="0">Not required</option><option value="0.67">At least two of three windows</option><option value="1">All three windows</option></select><label for="winProbChoice">Minimum win probability (probability / combined modes)</label><select id="winProbChoice"><option value="0.40">40%</option><option value="0.45">45%</option><option value="0.50">50%</option><option value="0.55">55%</option><option value="0.60">60%</option><option value="0.65">65%</option><option value="0.70">70%</option></select></div>
  <h3 style="margin-top:16px">DRAW selection</h3>
   <p class="muted smalltext">Draws are predicted naturally. Draw selections require both a small xG gap and sufficient draw probability. Confidence remains advisory.</p>
   <label class="row"><input id="allowDrawChoice" type="checkbox"> <span>Allow qualifying draw selections (enabled for all models)</span></label>
@@ -882,6 +882,9 @@ const LEAGUES={
  "eng.1":"Premier League",
  "eng.2":"Championship",
  "eng.3":"League One",
+ "ger.1":"German Bundesliga",
+ "fra.1":"French Ligue 1",
+ "ned.1":"Dutch Eredivisie",
  "esp.1":"La Liga",
  "ita.1":"Serie A",
  "por.1":"Primeira Liga",
@@ -960,9 +963,9 @@ function selectionWithDraw(diff,prediction,probs,homeGap=state.homeGap,awayGap=s
 
 const state={
  matches:[],loaded:false,loading:false,topMode:false,goalThreatMode:false,
- acc:readStore("fp_acc_dual_select_v1",[]),history:readStore("fp_prediction_history_dual_select_v1",[]).filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)),
+ acc:readStore("fp_acc_gap_select_v2",[]),history:readStore("fp_prediction_history_gap_select_v2",[]).filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)),
  homeGap:.5,awayGap:.5,predictionHomeBoundary:.20,predictionAwayBoundary:.20,leagueInfluence:0,historicalXgInfluence:0,finishingInfluence:0,xgRecords:readStore("fp_historical_xg",{}),hiddenLiveGames:readStore("fp_hidden_live_games",[]),recommendation:null,confidenceRecommendation:null,lastTest:null,activeIndex:1,activeWindow:0,manualWindow:0,mode:"manual",manualIndex:1,minSample:100,confidenceConfig:JSON.parse(JSON.stringify(DEFAULT_CONF)),confidenceMultiplier:3,selectionMethod:"gap",winProb:.50,minimumStability:0,minSelectCoverage:.12,allowDraw:true,drawGap:.20,drawProb:.32,
- liveMatches:[],liveSchedule:[],liveScheduleFilter:"live",weeklyPicks:readStore("fp_weekly_top6_dual_select_v1",[]),liveStats:{},liveHistory:readStore("fp_live_prediction_history_dual_select_v1",[]),liveFilter:"all",liveLeagueFilter:"all",liveSituationFilter:"all",liveLoading:false,liveLastUpdated:null
+ liveMatches:[],liveSchedule:[],liveScheduleFilter:"live",weeklyPicks:readStore("fp_weekly_top6_gap_select_v2",[]),liveStats:{},liveHistory:readStore("fp_live_prediction_history_gap_select_v2",[]),liveFilter:"all",liveLeagueFilter:"all",liveSituationFilter:"all",liveLoading:false,liveLastUpdated:null
 };
 
 function readStore(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}}
@@ -991,17 +994,17 @@ async function fpDbPut(key,value){const db=await fpDb();if(!db)return false;retu
 })}
 async function fpDbDelete(key){const db=await fpDb();if(!db)return;try{db.transaction('records','readwrite').objectStore('records').delete(key)}catch{}}
 const fpOriginalStore=store;
-store=function(key,value){fpOriginalStore(key,value);if(['fp_prediction_history_dual_select_v1','fp_confirmed_bets_v1_dual_select_v1','fp_acc_dual_select_v1','fp_fixture_cache_v2_dual_select_v1'].includes(key))void fpDbPut(key,value)};
+store=function(key,value){fpOriginalStore(key,value);if(['fp_prediction_history_gap_select_v2','fp_confirmed_bets_v1_gap_select_v2','fp_acc_gap_select_v2','fp_fixture_cache_v2_gap_select_v2'].includes(key))void fpDbPut(key,value)};
 async function fpSaveHistory(){
- const saved=await fpDbPut('fp_prediction_history_dual_select_v1',state.history);
+ const saved=await fpDbPut('fp_prediction_history_gap_select_v2',state.history);
  if(!saved){
   // Compact local fallback: keep newest snapshots first rather than failing a multi-MB write.
   for(let n=Math.min(state.history.length,900);n>=50;n=Math.floor(n*.7)){
-   try{localStorage.setItem('fp_prediction_history_dual_select_v1',JSON.stringify(state.history.slice(-n)));return true}catch{}
+   try{localStorage.setItem('fp_prediction_history_gap_select_v2',JSON.stringify(state.history.slice(-n)));return true}catch{}
   }
   return false;
  }
- try{localStorage.setItem('fp_prediction_history_dual_select_v1',JSON.stringify(state.history.slice(-250)))}catch{}
+ try{localStorage.setItem('fp_prediction_history_gap_select_v2',JSON.stringify(state.history.slice(-250)))}catch{}
  return true;
 }
 function fpSaveFixtureCache(){
@@ -1012,12 +1015,12 @@ function fpSaveFixtureCache(){
   balance:m.balance,baseSelection:m.baseSelection,h:m.h,a:m.a,xgDifference:m.xgDifference,mm2Flow:m.mm2Flow,preMatchLocked:m.preMatchLocked
  }));
  // Retain a small same-origin fallback when IndexedDB is unavailable.
- try{localStorage.setItem('fp_fixture_cache_v2_dual_select_v1',JSON.stringify(rows.slice(-350)))}catch{}
- void fpDbPut('fp_fixture_cache_v2_dual_select_v1',rows);
+ try{localStorage.setItem('fp_fixture_cache_v2_gap_select_v2',JSON.stringify(rows.slice(-350)))}catch{}
+ void fpDbPut('fp_fixture_cache_v2_gap_select_v2',rows);
 }
 async function fpRestoreSavedState(){
- const [hist,bets,acc,dbFixtures]=await Promise.all(['fp_prediction_history_dual_select_v1','fp_confirmed_bets_v1_dual_select_v1','fp_acc_dual_select_v1','fp_fixture_cache_v2_dual_select_v1'].map(fpDbGet));
- const fixtures=Array.isArray(dbFixtures)&&dbFixtures.length?dbFixtures:readStore('fp_fixture_cache_v2_dual_select_v1',[]);
+ const [hist,bets,acc,dbFixtures]=await Promise.all(['fp_prediction_history_gap_select_v2','fp_confirmed_bets_v1_gap_select_v2','fp_acc_gap_select_v2','fp_fixture_cache_v2_gap_select_v2'].map(fpDbGet));
+ const fixtures=Array.isArray(dbFixtures)&&dbFixtures.length?dbFixtures:readStore('fp_fixture_cache_v2_gap_select_v2',[]);
  if(Array.isArray(hist)&&hist.length>=state.history.length){
   const merged=new Map([...hist,...state.history].filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)).map(x=>[x.id,x]));
   state.history=[...merged.values()];
@@ -1283,6 +1286,7 @@ let fpLeagueGate=(()=>{try{return JSON.parse(localStorage.getItem('fp_league_sel
 // Preserve existing manual choices; newly added competitions default ON so they participate in live SELECT/BET ON.
 // A previously saved OFF choice is never overwritten.
 for(const id of FP_NEW_LEAGUES)if(!Object.prototype.hasOwnProperty.call(fpLeagueGate,id))fpLeagueGate[id]=true;
+for(const id of ["ger.1","fra.1","ned.1"])if(!Object.prototype.hasOwnProperty.call(fpLeagueGate,id))fpLeagueGate[id]=false;
 // One-time correction for the previous release, which automatically switched these six leagues OFF.
 // Once migrated, all subsequent BET ON/OFF changes remain entirely manual.
 const FP_GOAL_DISPARITY_IDS=['ksa.1'];
@@ -1297,11 +1301,17 @@ for(const id of Object.keys(fpLeagueGate))if(!FP_ACTIVE_LEAGUES.has(id))delete f
 try{localStorage.setItem('fp_league_select_gate_v2',JSON.stringify(fpLeagueGate))}catch(_){}
 let fpEnhanced=readStore('fp_enhanced_select_v1',{});
 function fpEnhancedOn(id){return fpEnhanced[id]===true;}
-function fpStandardPass(m){return ['H','A'].includes(m.prediction)&&Number.isFinite(m.homeLambda)&&Number.isFinite(m.awayLambda)&&(m.prediction==='H'?m.homeLambda-m.awayLambda:m.awayLambda-m.homeLambda)+1e-9>=.5;}
+const FP_GAPS=[.3,.4,.5,.6,.7,.8,.9];
+let fpGapOverrides=readStore('fp_gap_overrides_v2',{}),fpAutoGaps=readStore('fp_auto_gaps_v2',{});
+function fpGap(id){return [0.5,0.7,0.9].includes(fpGapOverrides[id])?fpGapOverrides[id]:(fpAutoGaps[id]??.5);}
+function fpStandardPass(m,gap=fpGap(m.leagueId||m.league)){return ['H','A'].includes(m.prediction)&&Number.isFinite(m.homeLambda)&&Number.isFinite(m.awayLambda)&&(m.prediction==='H'?m.homeLambda-m.awayLambda:m.awayLambda-m.homeLambda)+1e-9>=gap;}
+function fpGapRows(rows,gap,enhanced){return rows.map(r=>{const selected=fpStandardPass(r,gap)&&(!enhanced||fpBalancePass(r.balance,FP_FIXED_BALANCE));return {...r,selected,correct:selected&&r.prediction===r.actual};});}
+function fpChooseGap(rows){const base=fpAuditMetric(fpGapRows(rows,.3,false));const candidates=FP_GAPS.map(gap=>({gap,...fpAuditMetric(fpGapRows(rows,gap,false))})).filter(x=>x.bets>=Math.max(12,Math.ceil(base.bets*.6))&&x.precision>=.7);candidates.sort((a,b)=>b.net-a.net||b.precision-a.precision||b.bets-a.bets||a.gap-b.gap);return candidates[0]?.gap??.5;}
+function fpGapControl(id){return `<select aria-label="xG gap for ${esc(LEAGUES[id])}" data-fp-gap="${id}">${['auto',.5,.7,.9].map(g=>`<option value="${g}" ${(fpGapOverrides[id]??'auto')===g?'selected':''}>${g==='auto'?'AUTO':g.toFixed(2)}</option>`).join('')}</select>`;}
 function fpSelected(m){return fpStandardPass(m)&&(!fpEnhancedOn(m.leagueId)||fpBalancePass(m.balance,FP_FIXED_BALANCE));}
 function fpLeagueSelectAllowed(id){return !id||fpLeagueGate[id]!==false}
 function fpLeagueGateSave(){try{localStorage.setItem('fp_league_select_gate_v2',JSON.stringify(fpLeagueGate))}catch(_){}}
-let fpFixtureLeagueStats=(()=>{try{return JSON.parse(localStorage.getItem('fp_fixture_league_accuracy_v1_dual_select_v1')||'{}')}catch(_){return {}}})();
+let fpFixtureLeagueStats=(()=>{try{return JSON.parse(localStorage.getItem('fp_fixture_league_accuracy_v1_gap_select_v2')||'{}')}catch(_){return {}}})();
 for(const id of Object.keys(fpFixtureLeagueStats))if(!FP_ACTIVE_LEAGUES.has(id))delete fpFixtureLeagueStats[id];
 function fpFixtureLeagueAccuracy(m){
  const x=fpFixtureLeagueStats[m.leagueId];
@@ -1312,7 +1322,7 @@ function fpFixtureLeagueAccuracy(m){
 /* Portable reference: real audited results supplied by the user on 2026-11-04.
    These are NOT a new 26-league test; provenance remains visible. */
 const FP_BUNDLED_AUDIT={"generated":"2026-11-04T13:12:45.094Z","version":"PREDICTION-DC-V6","leagues":{"uefa.champions":{"predictionWins":21,"predictionCount":45,"selectWins":9,"selectBets":16,"historyFixtures":225,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"nor.1":{"predictionWins":21,"predictionCount":52,"selectWins":10,"selectBets":15,"historyFixtures":259,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"eng.2":{"predictionWins":60,"predictionCount":127,"selectWins":7,"selectBets":13,"historyFixtures":631,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"bra.1":{"predictionWins":40,"predictionCount":95,"selectWins":7,"selectBets":7,"historyFixtures":472,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"eng.3":{"predictionWins":45,"predictionCount":121,"selectWins":11,"selectBets":16,"historyFixtures":602,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"ita.1":{"predictionWins":44,"predictionCount":86,"selectWins":15,"selectBets":17,"historyFixtures":430,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"bel.1":{"predictionWins":32,"predictionCount":66,"selectWins":17,"selectBets":23,"historyFixtures":330,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"eng.1":{"predictionWins":32,"predictionCount":82,"selectWins":9,"selectBets":16,"historyFixtures":410,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"esp.1":{"predictionWins":44,"predictionCount":84,"selectWins":10,"selectBets":12,"historyFixtures":419,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"por.1":{"predictionWins":34,"predictionCount":67,"selectWins":14,"selectBets":14,"historyFixtures":333,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"arg.1":{"predictionWins":47,"predictionCount":118,"selectWins":3,"selectBets":3,"historyFixtures":587,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"aut.1":{"predictionWins":17,"predictionCount":43,"selectWins":10,"selectBets":13,"historyFixtures":214,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"}},"profiles":{}};
-const FP_COMPLETE_REPORT_KEY='fp_complete_model_test_report_v1_dual_select_v1';
+const FP_COMPLETE_REPORT_KEY='fp_complete_model_test_report_v1_gap_select_v2';
 let fpRestoredReport=null;
 let fpResultsProvenance='';
 function fpAccuracyStatsFromReport(j){
@@ -1339,8 +1349,8 @@ function fpMergeAccuracyRecords(newStats){
   if(fpFixtureLeagueStats[id]?.predictionCount>0&&!(v.predictionCount>0))continue;
   fpFixtureLeagueStats[id]={...v};count++;
  }
- try{localStorage.setItem('fp_fixture_league_accuracy_v1_dual_select_v1',JSON.stringify(fpFixtureLeagueStats))}catch(_){ }
- void fpDbPut('fp_fixture_league_accuracy_v1_dual_select_v1',fpFixtureLeagueStats);
+ try{localStorage.setItem('fp_fixture_league_accuracy_v1_gap_select_v2',JSON.stringify(fpFixtureLeagueStats))}catch(_){ }
+ void fpDbPut('fp_fixture_league_accuracy_v1_gap_select_v2',fpFixtureLeagueStats);
  return count;
 }
 function fpAccuracyCell(v){
@@ -1352,8 +1362,9 @@ function fpRenderAccuracyControls(){
  const target=document.getElementById('fpSequentialAudit');if(!target)return;
  const a=fpLastManualAudit, v=a?.validationRows||[], h=a?.holdoutRows||[];
  const fmt=m=>`${m.wins}/${m.bets} (${m.precision==null?'—':(100*m.precision).toFixed(1)+'%'}) · W−L ${m.net>=0?'+':''}${m.net}`;
- const rows=Object.entries(LEAGUES).map(([id,name])=>{const vr=v.filter(r=>r.league===id),hr=h.filter(r=>r.league===id),sv=fpAuditMetric(vr),sh=fpAuditMetric(hr),ev=fpAuditMetric(fpBalanceRows(vr,FP_FIXED_BALANCE)),eh=fpAuditMetric(fpBalanceRows(hr,FP_FIXED_BALANCE)),on=fpEnhancedOn(id),g=fpFixtureLeagueStats[id];const delta=sh.precision==null||eh.precision==null?'—':((eh.precision-sh.precision)*100).toFixed(1)+' pp';return `<tr><td>${esc(name)}</td><td>${g?.predictionCount?`${g.predictionWins}/${g.predictionCount} (${(100*g.predictionWins/g.predictionCount).toFixed(1)}%)`:esc(fpFeedDiagnostic(id)||'Awaiting history')}</td><td>${fmt(sv)}</td><td>${fmt(ev)}</td><td>${fmt(sh)}</td><td>${fmt(eh)}</td><td>${delta} · ${sh.bets?(100*eh.bets/sh.bets).toFixed(0)+'% retained':'—'}</td><td>${fmt(on?eh:sh)}</td><td>${fpGateButton('enhanced',id,on)}</td><td>${fpGateButton('league',id,fpLeagueSelectAllowed(id))}</td></tr>`}).join('');
- target.innerHTML=`<h3>League accuracy &amp; manual SELECT controls</h3><p>Standard: xG gap ≥ 0.50. Enhanced: same gap plus winner scored &gt; 1.25, winner net ≥ +0.30, loser conceded &gt; 1.25, loser net ≤ −0.30. Both methods tested on identical fixtures. BET ON controls permission only. Small samples are uncertain.</p><div id="fpManualSummary" class="panel">Run Model Test for comparisons.</div><div class="tablewrap"><table class="fp-manual-table"><thead><tr><th>League</th><th>General accuracy</th><th>Standard validation</th><th>Enhanced validation</th><th>Standard holdout</th><th>Enhanced holdout</th><th>Impact / retained</th><th>Active holdout</th><th>Enhanced SELECT</th><th>BET ON</th></tr></thead><tbody>${rows}</tbody></table></div><p id="fpManualNotice"></p>`;
+ const rows=Object.entries(LEAGUES).map(([id,name])=>{const vr=v.filter(r=>r.league===id),hr=h.filter(r=>r.league===id),gap=fpGap(id),on=fpEnhancedOn(id),g=fpFixtureLeagueStats[id],metric=(arr,t,e)=>fpAuditMetric(fpGapRows(arr,t,e)),base=metric(hr,fpAutoGaps[id]??.5,false),active=metric(hr,gap,on),delta=base.precision==null||active.precision==null?'—':((active.precision-base.precision)*100).toFixed(1)+' pp';return `<tr><td>${esc(name)}</td><td>${g?.predictionCount?`${g.predictionWins}/${g.predictionCount} (${(100*g.predictionWins/g.predictionCount).toFixed(1)}%)`:esc(fpFeedDiagnostic(id)||'Awaiting history')}</td><td>${fpAutoGaps[id]?.toFixed(2)??'Untested (0.50 fallback)'}</td><td>${fpGapControl(id)} · ${gap.toFixed(2)}</td><td>${fmt(metric(vr,gap,false))}</td><td>${fmt(metric(vr,gap,true))}</td><td>${fmt(metric(hr,gap,false))}</td><td>${fmt(metric(hr,gap,true))}</td><td>${fmt(active)}${active.bets<15?' (small sample)':''}</td><td>${delta} · ${base.bets?(100*active.bets/base.bets).toFixed(0)+'% volume':'—'} · Δ W−L ${active.net-base.net}</td><td>${fpGateButton('enhanced',id,on)}</td><td>${fpGateButton('league',id,fpLeagueSelectAllowed(id))}</td><td><details><summary>All gaps</summary>${FP_GAPS.map(t=>`<div>${t.toFixed(2)} · Standard ${fmt(metric(hr,t,false))} · Enhanced ${fmt(metric(hr,t,true))}</div>`).join('')}</details></td></tr>`}).join('');
+ target.innerHTML=`<h3>League accuracy &amp; manual SELECT controls</h3><p>AUTO tests 0.30–0.90 by 0.10 on validation only. Requires 70% accuracy, at least 12 selections and 60% of 0.30 volume; maximises W−L, then accuracy. Fallback 0.50. Enhanced adds the four fixed goal-balance checks. Impact compares active holdout to AUTO Standard. Manual choices using holdout are exploratory.</p><div id="fpManualSummary" class="panel">Run Model Test for comparisons.</div><div class="tablewrap"><table class="fp-manual-table"><thead><tr>${['League','General accuracy','Auto gap','Active gap','Standard validation','Enhanced validation','Standard holdout','Enhanced holdout','Active holdout','Impact vs Auto Standard','Enhanced SELECT','BET ON','Gap comparison'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p id="fpManualNotice"></p>`;
+
 }
 function fpPruneInactiveReport(value){
  // Old browser reports can include leagues that have since been removed.
@@ -1376,7 +1387,7 @@ function fpPruneInactiveReport(value){
 function fpRestoreReport(j,source){
  j=fpPruneInactiveReport(j);
  if(!j||typeof j!=='object'||(!j.leagues&&!j.sequentialSelectAudit&&!j.manualControls))throw Error('This JSON is not a recognised FootyPicks Model Test report.');
- if(j.sequentialSelectAudit?.fixedCriteriaVersion!=="dual_select_v1")throw Error('Run a new SELECT V2 Model Test; older reports are not comparable.');
+ if(j.sequentialSelectAudit?.fixedCriteriaVersion!=="gap_select_v2")throw Error('Run a new SELECT V2 Model Test; older reports are not comparable.');
  const stats=fpAccuracyStatsFromReport(j),count=fpMergeAccuracyRecords(stats);
  if(!count)throw Error('No usable per-league holdout metrics in this report.');
  fpRestoredReport=j;fpResultsProvenance=`${source} · ${j.generated||j.sequentialSelectAudit?.generated||'date unknown'}`;
@@ -1384,7 +1395,7 @@ function fpRestoreReport(j,source){
  const status=document.getElementById('fpJsonExportStatus');if(status)status.textContent=`${count} league results restored from ${source}; betting controls unchanged`;
  const info=document.getElementById('fpRestoreStatus');if(info)info.textContent=`${count} league results restored from ${source}. No historical download required. Manual switches unchanged.`;
  const test=document.getElementById('testStatus');if(test)test.textContent=`Restored ${count} league results from ${source} (${j.generated||'date unknown'}). This is a saved audit, not a new test.`;
- fpLastManualAudit=j.sequentialSelectAudit.effectiveRows||null;fpRenderAccuracyControls();fpManualAuditRefresh();renderFixtures();renderHistory();if(state.liveMatches?.length)renderLive();
+ fpAutoGaps={...j.sequentialSelectAudit.autoGaps};store("fp_auto_gaps_v2",fpAutoGaps);fpLastManualAudit=j.sequentialSelectAudit.effectiveRows||null;fpRenderAccuracyControls();fpManualAuditRefresh();renderFixtures();renderHistory();if(state.liveMatches?.length)renderLive();
  return count;
 }
 async function fpSaveFullReport(j){
@@ -1399,16 +1410,17 @@ async function fpRestoreSavedReport(){
  const candidates=[disk,local].filter(Boolean).sort((a,b)=>Date.parse(b.generated||0)-Date.parse(a.generated||0));
  for(const j of candidates){try{fpRestoreReport(j,'saved test');return}catch(_){ }}
  // IndexedDB also restores per-league metrics when localStorage is unavailable.
- const stats=await fpDbGet('fp_fixture_league_accuracy_v1_dual_select_v1');if(stats&&typeof stats==='object')fpMergeAccuracyRecords(stats);
+ const stats=await fpDbGet('fp_fixture_league_accuracy_v1_gap_select_v2');if(stats&&typeof stats==='object')fpMergeAccuracyRecords(stats);
  fpRenderAccuracyControls();
 }
 let fpLastManualAudit=null;
 function fpGateButton(kind,key,enabled){return `<button type="button" class="fp-gate-button ${enabled?'on':'off'}" data-fp-manual-kind="${kind}" data-fp-manual-key="${key}" aria-pressed="${enabled}">${enabled?'ON':'OFF'}</button>`}
 function fpManualAuditRefresh(){
  const a=fpLastManualAudit;if(!a)return;
- const active=arr=>arr.map(r=>{const selected=r.selected&&(!fpEnhancedOn(r.league)||fpBalancePass(r.balance,FP_FIXED_BALANCE));return {...r,selected,correct:selected&&r.prediction===r.actual};});
+ const active=arr=>arr.map(r=>{const selected=fpStandardPass(r)&&(!fpEnhancedOn(r.league)||fpBalancePass(r.balance,FP_FIXED_BALANCE));return {...r,selected,correct:selected&&r.prediction===r.actual};});
  const rows=active(a.holdoutRows||[]),valid=active(a.validationRows||[]);
  for(const id of Object.keys(LEAGUES)){const m=fpAuditMetric(rows.filter(r=>r.league===id));if(fpFixtureLeagueStats[id])Object.assign(fpFixtureLeagueStats[id],{selectWins:m.wins,selectBets:m.bets});}
+ store("fp_fixture_league_accuracy_v1_gap_select_v2",fpFixtureLeagueStats);void fpDbPut("fp_fixture_league_accuracy_v1_gap_select_v2",fpFixtureLeagueStats);
  fpRenderAccuracyControls();
  const metric=arr=>fpAuditMetric(arr.map(r=>({...r,selected:r.selected&&fpLeagueSelectAllowed(r.league),correct:r.correct&&fpLeagueSelectAllowed(r.league)})));
  const fmt=m=>`${m.wins}/${m.bets} (${m.precision==null?'—':(100*m.precision).toFixed(1)+'%'}) · W−L ${m.net>=0?'+':''}${m.net}`;
@@ -1418,7 +1430,7 @@ function fpManualAuditRefresh(){
  const detail=document.getElementById('fpAdaptiveResults');if(detail)detail.innerHTML=`<h3>Active SELECT · final chronological holdout</h3><div class="tablewrap"><table><thead><tr><th>League</th><th>Validation</th><th>Holdout</th></tr></thead><tbody>${Object.entries(LEAGUES).map(([id,name])=>`<tr><td>${esc(name)}</td><td>${fmt(fpAuditMetric(valid.filter(r=>r.league===id)))}</td><td>${fmt(fpAuditMetric(rows.filter(r=>r.league===id)))}</td></tr>`).join('')}</tbody></table></div><h4>Confidence accuracy · qualifying holdout</h4><div class="tablewrap"><table><tbody>${Array.from({length:10},(_,i)=>`<tr><td>${i+1}/10</td><td>${fmt(metric(rows.filter(r=>r.confidence===i+1)))}</td></tr>`).join('')}</tbody></table></div>`;
 
  if(target)target.innerHTML=`<strong>Current manual league selection:</strong> Validation <strong>${fmt(vAll)} → ${fmt(v)}</strong> · Later holdout <strong>${fmt(hAll)} → ${fmt(h)}</strong> · ${Object.keys(fpLeagueGate).filter(k=>fpLeagueGate[k]===false).length} leagues OFF. <span class="muted smalltext">These figures update immediately when you toggle leagues. MM2 changes require a new test run to recalculate predictions.</span>`;
- const report=document.getElementById('fpAdaptiveReport');if(report){try{const j=JSON.parse(report.value);j.manualControls={leagueSelectGate:{...fpLeagueGate},enhancedSelect:{...fpEnhanced},mm2Switches:Object.fromEntries(FP_MM2_KEYS.map(k=>[k,fpSwitches[k]])),unfilteredValidation:vAll,unfilteredHoldout:hAll,currentValidation:v,currentHoldout:h,finalizedPerLeague:Object.fromEntries([...new Set(rows.map(r=>r.league))].map(id=>{const all=rows.filter(y=>y.league===id),r=all.filter(y=>y.selected),w=r.filter(y=>y.correct).length,p=all.filter(y=>y.prediction===y.actual).length;return [id,{enabled:fpLeagueSelectAllowed(id),holdoutPredictions:all.length,holdoutPredictionWins:p,holdoutPredictionAccuracy:all.length?p/all.length:null,holdoutBets:r.length,holdoutWins:w,holdoutLosses:r.length-w,holdoutPrecision:r.length?w/r.length:null,eligibleBets:fpLeagueSelectAllowed(id)?r.length:0}]})),updated:new Date().toISOString()};report.value=JSON.stringify(j,null,2)}catch(_){}}
+ const report=document.getElementById('fpAdaptiveReport');if(report){try{const j=JSON.parse(report.value);j.manualControls={leagueSelectGate:{...fpLeagueGate},gapOverrides:{...fpGapOverrides},autoGaps:{...fpAutoGaps},enhancedSelect:{...fpEnhanced},mm2Switches:Object.fromEntries(FP_MM2_KEYS.map(k=>[k,fpSwitches[k]])),unfilteredValidation:vAll,unfilteredHoldout:hAll,currentValidation:v,currentHoldout:h,finalizedPerLeague:Object.fromEntries([...new Set(rows.map(r=>r.league))].map(id=>{const all=rows.filter(y=>y.league===id),r=all.filter(y=>y.selected),w=r.filter(y=>y.correct).length,p=all.filter(y=>y.prediction===y.actual).length;return [id,{enabled:fpLeagueSelectAllowed(id),holdoutPredictions:all.length,holdoutPredictionWins:p,holdoutPredictionAccuracy:all.length?p/all.length:null,holdoutBets:r.length,holdoutWins:w,holdoutLosses:r.length-w,holdoutPrecision:r.length?w/r.length:null,eligibleBets:fpLeagueSelectAllowed(id)?r.length:0}]})),updated:new Date().toISOString()};report.value=JSON.stringify(j,null,2)}catch(_){}}
 }
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-fp-manual-kind]');if(!b)return;const kind=b.dataset.fpManualKind,key=b.dataset.fpManualKey;
  if(kind==='league'){fpLeagueGate[key]=!fpLeagueSelectAllowed(key);fpLeagueGateSave();}
@@ -1426,9 +1438,12 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-fp-manua
  const enabled=kind==='league'?fpLeagueSelectAllowed(key):kind==='enhanced'?fpEnhancedOn(key):fpSwitches[key];b.classList.toggle('on',enabled);b.classList.toggle('off',!enabled);b.textContent=enabled?'ON':'OFF';b.setAttribute('aria-pressed',String(enabled));
  document.querySelectorAll(`[data-fp-manual-kind="${kind}"][data-fp-manual-key="${key}"]`).forEach(x=>{x.classList.toggle('on',enabled);x.classList.toggle('off',!enabled);x.textContent=enabled?'ON':'OFF';x.setAttribute('aria-pressed',String(enabled))});
  fpManualAuditRefresh();
+ if(!fpLastManualAudit)fpRenderAccuracyControls();
  if(kind==='league'||kind==='enhanced'){for(const m of state.matches||[]){if(new Date(m.date).getTime()>Date.now())m.selection=fpSelected(m)?m.prediction:'N';}snapshotPredictions(state.matches||[]);fpSaveFixtureCache();document.querySelectorAll('[data-fp-manual-kind="league"]').forEach(btn=>{const row=btn.closest('tr');if(row)row.style.opacity=fpLeagueSelectAllowed(btn.dataset.fpManualKey)?'1':'.7';});renderFixtures();if(state.liveMatches?.length)renderLive();}
  const notice=document.getElementById('fpManualNotice');if(notice)notice.textContent=kind==='mm2'?'MM2 preference saved. Run Model Test again to calculate the effect on predictions and selected bets.':'League SELECT eligibility saved. Current combined betting results updated above; refresh fixtures for live eligibility.';
 });
+
+document.addEventListener('change',e=>{const id=e.target?.dataset?.fpGap;if(!id||!FP_ACTIVE_LEAGUES.has(id))return;const val=e.target.value;if(val==='auto')delete fpGapOverrides[id];else fpGapOverrides[id]=Number(val);store('fp_gap_overrides_v2',fpGapOverrides);fpManualAuditRefresh();if(!fpLastManualAudit)fpRenderAccuracyControls();for(const m of state.matches||[])if(Date.parse(m.date)>Date.now())m.selection=fpSelected(m)?m.prediction:'N';snapshotPredictions(state.matches||[]);fpSaveFixtureCache();renderFixtures();if(state.liveMatches?.length)renderLive();});
 
 
 function fpModel2WindowWeights(weights){const enabled=[fpSwitches.formLong,fpSwitches.formMedium,fpSwitches.formShort];const v=weights.map((x,i)=>enabled[i]?x:0),sum=v.reduce((a,b)=>a+b,0);return sum>0?v.map(x=>x/sum):weights.slice()}
@@ -1775,7 +1790,7 @@ function calculatePrediction(m,previous,model,confidenceConfig=state.confidenceC
   return goalDifferenceOutcome(wh-wa,model.drawBoundary??state.teamDrawBoundary??.20,model.drawBoundary??state.teamDrawBoundary??.20);
  });
  const windowAgreement=windowPredictions.filter(v=>v===prediction).length/Math.max(1,windowPredictions.length);
- const baseSelection=fpStandardPass({prediction,homeLambda:hl,awayLambda:al})?prediction:'N';
+ const baseSelection=fpStandardPass({prediction,homeLambda:hl,awayLambda:al,leagueId:m.leagueId})?prediction:'N';
  const balance=fpGoalBalance(h,a,prediction);
  const selection=baseSelection!== 'N'&&(!fpEnhancedOn(m.leagueId)||fpBalancePass(balance,FP_FIXED_BALANCE))?prediction:'N';
  const risk=matchRiskAssessment(rawHomeHist,rawAwayHist,teamRatings,prediction);
@@ -1872,7 +1887,7 @@ function fpFixedChecks(m){
  const b=m.balance;if(!b||!['H','A'].includes(m.prediction))return '';
  const f=v=>Number.isFinite(v)?v.toFixed(2):'—';
  const checks=[['Winner net ≥ +0.30',b.winner,Number.isFinite(b.winner)&&b.winner+1e-9>=.30],['Winner scored > 1.25',b.winnerGF,b.winnerGF>1.25],['Loser net ≤ −0.30',b.loser,Number.isFinite(b.loser)&&b.loser-1e-9<=-.30],['Loser conceded > 1.25',b.loserGA,b.loserGA>1.25]];
- return `<div class="muted smalltext">SELECT checks (Model 2 weighted estimates): Winner scored ${f(b.winnerGF)} / conceded ${f(b.winnerGA)} · Loser scored ${f(b.loserGF)} / conceded ${f(b.loserGA)} ·  ${checks.map(([n,v,ok])=>`${n}: ${f(v)} ${ok?'✓':'✗'}`).join(' · ')} · Standard xG gap: ${fpStandardPass(m)?'PASS':'FAIL'} · Enhanced: ${fpEnhancedOn(m.leagueId)?'ON':'OFF (checks informational)'} · League: ${fpLeagueSelectAllowed(m.leagueId)?'ON':'OFF'}</div>`;
+ return `<div class="muted smalltext">SELECT checks (Model 2 weighted estimates): Winner scored ${f(b.winnerGF)} / conceded ${f(b.winnerGA)} · Loser scored ${f(b.loserGF)} / conceded ${f(b.loserGA)} ·  ${checks.map(([n,v,ok])=>`${n}: ${f(v)} ${ok?'✓':'✗'}`).join(' · ')} · Required xG gap ${fpGap(m.leagueId).toFixed(2)} · actual ${Math.abs(m.homeLambda-m.awayLambda).toFixed(2)} · Standard: ${fpStandardPass(m)?'PASS':'FAIL'} · Enhanced: ${fpEnhancedOn(m.leagueId)?'ON':'OFF (checks informational)'} · League: ${fpLeagueSelectAllowed(m.leagueId)?'ON':'OFF'}</div>`;
 }
 function comparisonRows(m){
  const frozen=state.history?.find(x=>x.id===eventId(m));
@@ -2200,9 +2215,9 @@ function addToAccumulator(id,outcome){
  const m=state.matches.find(x=>eventId(x)===id);if(!m||!m.probs)return;
  const existing=state.acc.findIndex(x=>x.id===id);
  if(existing!==-1){removeAcc(existing);return;}
- state.acc.push({id,home:m.home,away:m.away,league:m.league,leagueId:m.leagueId,date:m.date,outcome,prob:m.probs[outcome],confidence:m.confidence});store("fp_acc_dual_select_v1",state.acc);renderAccumulator();renderFixtures();
+ state.acc.push({id,home:m.home,away:m.away,league:m.league,leagueId:m.leagueId,date:m.date,outcome,prob:m.probs[outcome],confidence:m.confidence});store("fp_acc_gap_select_v2",state.acc);renderAccumulator();renderFixtures();
 }
-function removeAcc(i){state.acc.splice(i,1);store("fp_acc_dual_select_v1",state.acc);renderAccumulator();renderFixtures()}
+function removeAcc(i){state.acc.splice(i,1);store("fp_acc_gap_select_v2",state.acc);renderAccumulator();renderFixtures()}
 function snapshotPredictions(matches){
  const now=Date.now(),byId=new Map(state.history.map(x=>[x.id,x]));let added=0,filled=0;
  for(const m of matches){
@@ -2217,7 +2232,7 @@ function snapshotPredictions(matches){
   const agreement={count:flags.count,strategy:flags.strategy,sameOutcome:flags.matching,betOnOutcome:flags.consensus};
   if(existing){state.history=state.history.filter(x=>x.id!==id);} // Refresh future forecasts only; settled snapshots remain immutable.
 
-  const snap={selectMethod:fpEnhancedOn(m.leagueId)?"enhanced":"standard",balance:m.balance,baseSelection:m.baseSelection,ranked,original,drawRisk:m.drawRisk?{...m.drawRisk}:null,agreement,model3Config:JSON.parse(JSON.stringify(rankedSettings)),model2Settings:{windowIndex:state.activeWindow,modelIndex:state.activeIndex,homeGap:state.homeGap,awayGap:state.awayGap,drawGap:state.drawGap,drawProb:state.drawProb},id,leagueId:m.leagueId,league:m.league,home:m.home,away:m.away,date:m.date,prediction:m.prediction,selection:m.selection??selectionWithDraw(m.xgDifference,m.prediction,m.probs),confidence:m.confidence,probs:{...m.probs},predictedScore:m.predictedScore,homeLambda:m.homeLambda,awayLambda:m.awayLambda,expectedGoalBreakdown:m.expectedGoalBreakdown,mm2:m.mm2?JSON.parse(JSON.stringify(m.mm2)):null,mm2Flow:m.mm2&&!m.mm2.disabled?fpMM2PreVerdict(m):null,supportFlags:(m.risk?.supportFlags||[]).map(f=>typeof f==='string'?f:f.text),riskLevel:m.risk?.level||'low',riskFlags:(m.risk?.flags||[]).map(f=>typeof f==='string'?f:f.text),modelIndex:state.activeIndex,windowIndex:state.activeWindow,teamRankSettings:{...winRankSettings.team},savedAt:new Date().toISOString()};
+  const snap={requiredGap:fpGap(m.leagueId),selectMethod:fpEnhancedOn(m.leagueId)?"enhanced":"standard",balance:m.balance,baseSelection:m.baseSelection,ranked,original,drawRisk:m.drawRisk?{...m.drawRisk}:null,agreement,model3Config:JSON.parse(JSON.stringify(rankedSettings)),model2Settings:{windowIndex:state.activeWindow,modelIndex:state.activeIndex,homeGap:state.homeGap,awayGap:state.awayGap,drawGap:state.drawGap,drawProb:state.drawProb},id,leagueId:m.leagueId,league:m.league,home:m.home,away:m.away,date:m.date,prediction:m.prediction,selection:m.selection??selectionWithDraw(m.xgDifference,m.prediction,m.probs),confidence:m.confidence,probs:{...m.probs},predictedScore:m.predictedScore,homeLambda:m.homeLambda,awayLambda:m.awayLambda,expectedGoalBreakdown:m.expectedGoalBreakdown,mm2:m.mm2?JSON.parse(JSON.stringify(m.mm2)):null,mm2Flow:m.mm2&&!m.mm2.disabled?fpMM2PreVerdict(m):null,supportFlags:(m.risk?.supportFlags||[]).map(f=>typeof f==='string'?f:f.text),riskLevel:m.risk?.level||'low',riskFlags:(m.risk?.flags||[]).map(f=>typeof f==='string'?f:f.text),modelIndex:state.activeIndex,windowIndex:state.activeWindow,teamRankSettings:{...winRankSettings.team},savedAt:new Date().toISOString()};
   state.history.push(snap);byId.set(id,snap);added++;
  }
  state.history=state.history.filter(x=>Date.now()-new Date(x.date).getTime()<730*86400000).slice(-10000);
@@ -2589,7 +2604,7 @@ async function fpSequentialSwitchAudit(matches){
   // Local threshold may deviate only if >=30 validation baseline SELECT bets.
   // Compare a tiny candidate grid and shrink decisions to the global choice.
   const fpLocalThresholds={};
-  const fpLocalGapCandidates=[.30,.40,.50,.60,.75,.90];
+  const fpLocalGapCandidates=[.30,.40,.50,.60,.70,.80,.90];
   for(const league of Object.keys(groups)){
    const rows=fpValidation.filter(x=>x.league===league),base=rows.filter(x=>x.baseSelected);
    const enough=base.length>=30;
@@ -2660,15 +2675,15 @@ async function fpSequentialSwitchAudit(matches){
    for(const x of fixturesByLeague[league]||[]){
     if(x.phase==='training')continue;
     if(++count%12===0){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
-    try{const p=calculatePrediction(x.m,x.past,{...finalModel,goalBalance:null});const selected=fpStandardPass(p);rows.push({id:x.id,league,phase:x.phase,prediction:p.prediction,actual:x.actual,selected,correct:selected&&p.prediction===x.actual,balance:p.balance,confidence:p.confidence});}catch(_){fpAdaptiveFailures++;}
+    try{const p=calculatePrediction(x.m,x.past,{...finalModel,goalBalance:null});const selected=fpStandardPass(p,.3);rows.push({id:x.id,league,phase:x.phase,prediction:p.prediction,actual:x.actual,homeLambda:p.homeLambda,awayLambda:p.awayLambda,selected,correct:selected&&p.prediction===x.actual,balance:p.balance,confidence:p.confidence});}catch(_){fpAdaptiveFailures++;}
    }
    const v=rows.filter(r=>r.phase==='validation'),h=rows.filter(r=>r.phase==='holdout'),config=FP_FIXED_BALANCE;
-   const ev=fpBalanceRows(v,config),eh=fpBalanceRows(h,config);standardV.push(...v);standardH.push(...h);effectiveV.push(...(fpEnhancedOn(league)?ev:v));effectiveH.push(...(fpEnhancedOn(league)?eh:h));
+   fpAutoGaps[league]=fpChooseGap(v);const ev=fpGapRows(v,fpGap(league),true),eh=fpGapRows(h,fpGap(league),true);standardV.push(...v);standardH.push(...h);effectiveV.push(...fpGapRows(v,fpGap(league),fpEnhancedOn(league)));effectiveH.push(...fpGapRows(h,fpGap(league),fpEnhancedOn(league)));
    if(config)fpApprovedProfiles[league]={...(profile||{approved:true,weights:model.weights,windows:model.windows,homeGap:model.homeGap??state.homeGap,awayGap:model.awayGap??state.awayGap}),goalBalance:config};
    balanceReport[league]={config,baselineValidation:fpAuditMetric(v),validation:fpAuditMetric(ev),baselineHoldout:fpAuditMetric(h),holdout:fpAuditMetric(eh)};
   }
-  result.goalBalance=balanceReport;
-  result.fixedCriteriaVersion="dual_select_v1";result.effectiveRows={validationRows:standardV,holdoutRows:standardH};
+  store("fp_auto_gaps_v2",fpAutoGaps);result.autoGaps={...fpAutoGaps};result.goalBalance=balanceReport;
+  result.fixedCriteriaVersion="gap_select_v2";result.effectiveRows={validationRows:standardV,holdoutRows:standardH};
   for(const x of leagueResults){const r=balanceReport[x.id];if(!r)continue;x.validationAll=r.validation;x.holdoutOptimized=r.holdout;x.holdoutBaseline=r.baselineHoldout;x.holdoutAfterGate=fpAuditMetric(gateRows(effectiveH.filter(y=>y.league===x.id),appliedGate));}
   result.validation.predictorOptimized=fpAuditMetric(effectiveV);result.validation.final=fpAuditMetric(gateRows(effectiveV,appliedGate));result.holdout.predictorOptimized=fpAuditMetric(effectiveH);result.holdout.final=fpAuditMetric(gateRows(effectiveH,appliedGate));
   // Preserve validated profiles for retained leagues outside a partial test.
@@ -2700,8 +2715,8 @@ async function fpSequentialSwitchAudit(matches){
   result.mm2LeagueAvailability=Object.fromEntries(Object.entries(groups).map(([id,rows])=>{const covered=rows.filter(m=>fpMM2Goals(m).length>0).length;return [id,{goalTimelineMatches:covered,finishedMatches:rows.length,mm2EventTraitsEnabled:covered>=4,reason:covered>=4?'Event traits available when both teams have sufficient past timelines':'Event-dependent MM2 traits automatically omitted; draw tendency remains available'}]}));
   fpFixtureLeagueStats=Object.fromEntries(Object.keys(LEAGUES).map(id=>{const rows=effectiveH.filter(r=>r.league===id),selected=rows.filter(r=>r.selected),general=rows.slice(-FP_TEST_OUTCOME_TARGET);return [id,{predictionWins:general.filter(r=>r.prediction===r.actual).length,predictionCount:general.length,selectWins:selected.filter(r=>r.correct).length,selectBets:selected.length,phase:"last_200_chronological_outcomes",selectionBasis:"finalized_model_2_select",historyFixtures:(groups[id]||[]).length,status:general.length===FP_TEST_OUTCOME_TARGET?'tested_200':(general.length?'partial_holdout':(groups[id]?.length?'insufficient_chronological_history':'no_finished_history'))}]}));
   for(const v of Object.values(fpFixtureLeagueStats))v.source='new_full_test';
-  try{localStorage.setItem('fp_fixture_league_accuracy_v1_dual_select_v1',JSON.stringify(fpFixtureLeagueStats))}catch(_){}
-  void fpDbPut('fp_fixture_league_accuracy_v1_dual_select_v1',fpFixtureLeagueStats);
+  try{localStorage.setItem('fp_fixture_league_accuracy_v1_gap_select_v2',JSON.stringify(fpFixtureLeagueStats))}catch(_){}
+  void fpDbPut('fp_fixture_league_accuracy_v1_gap_select_v2',fpFixtureLeagueStats);
   fpLastManualAudit={validationRows:standardV,holdoutRows:standardH};
   if(state.loaded&&state.matches.length){updatePredictions(state.matches);snapshotPredictions(state.matches);fpSaveFixtureCache();}
   renderFixtures();
@@ -3003,7 +3018,7 @@ function updateLiveHistory(completedMatches,liveMatches){
   const row={key,eventId:eventId(match),leagueId:match.leagueId,league:match.league,home:match.home,away:match.away,minute:assessment.minute,bucket,score:`${assessment.hs}–${assessment.as}`,pressure:assessment.pressure,stats:{home:{...(liveStats.home||{})},away:{...(liveStats.away||{})}},probs:{H:live.H/100,D:live.D/100,A:live.A/100},preGame:{H:Number((match.preGameProbs||match.probs)?.H??1/3),D:Number((match.preGameProbs||match.probs)?.D??1/3),A:Number((match.preGameProbs||match.probs)?.A??1/3)},savedAt:new Date().toISOString()};
   history.push(row);byId.set(key,row);
  }
- state.liveHistory=history.filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)).slice(-3000);store("fp_live_prediction_history_dual_select_v1",state.liveHistory);
+ state.liveHistory=history.filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)).slice(-3000);store("fp_live_prediction_history_gap_select_v2",state.liveHistory);
 }
 function renderLiveValidation(){
  const target=$("liveValidationStats");if(!target)return;
@@ -3369,7 +3384,7 @@ function renderWeeklyTop6(){
  }
  const currentById=new Map(state.matches.map(m=>[eventId(m),m]));
  for(const pick of state.weeklyPicks){const m=currentById.get(pick.id);if(m&&isFinished(m)){pick.actualScore=`${m.homeScore}–${m.awayScore}`;pick.actualOutcome=getOutcome(m.homeScore,m.awayScore)}}
- state.weeklyPicks=state.weeklyPicks.slice(-250);store("fp_weekly_top6_dual_select_v1",state.weeklyPicks);
+ state.weeklyPicks=state.weeklyPicks.slice(-250);store("fp_weekly_top6_gap_select_v2",state.weeklyPicks);
  document.querySelectorAll('#weeklyFilters button').forEach(b=>b.classList.toggle('active',b.dataset.weeklyFilter===fpWeeklyFilter));
  const shown=rows.length;
  // Backfill metadata for saved picks created by earlier versions, without changing their predictions.
@@ -3576,7 +3591,7 @@ function showTab(tab){
 }
 
 /* Confirmed-bet tracking. No odds, stake or other manual data entry. */
-const FP_BACKED_STORE="fp_confirmed_bets_v1_dual_select_v1";
+const FP_BACKED_STORE="fp_confirmed_bets_v1_gap_select_v2";
 let fpBacked=readStore(FP_BACKED_STORE,[]);
 if(!Array.isArray(fpBacked))fpBacked=[];
 fpBacked=fpBacked.filter(b=>FP_ACTIVE_LEAGUES.has(b.leagueId)).map(b=>({...b,market:b.market||"straight"}));
@@ -3815,7 +3830,7 @@ function fpRenderInitialLeagueControls(){
   const status=pct;
   return `<tr><td>${esc(name)}</td><td>${esc(status)}</td><td>${fpGateButton('league',id,fpLeagueSelectAllowed(id))}</td></tr>`;
  }).join('');
- target.innerHTML=`<h3>League accuracy &amp; manual BET ON/OFF</h3><p class="muted smalltext">Only the 17 retained competitions are listed. Removed competitions are excluded from every test and selector. Only you change the ON/OFF switches. Saved manual settings are retained. Every retained league is included in historical SELECT testing, even when its manual BET ON switch is OFF. An OFF league cannot display a live SELECT/BET ON recommendation. New leagues default ON unless you previously saved a manual OFF choice. Unavailable feeds will be reported as unavailable, not assigned 0% accuracy.</p><div id="fpManualSummary" class="panel">Run Model Test to calculate current combined metrics.</div><div class="tablewrap"><table class="fp-manual-table"><thead><tr><th>League</th><th>Last saved SELECT accuracy</th><th>BET ON</th></tr></thead><tbody>${rows}</tbody></table></div><p id="fpManualNotice" class="muted smalltext">Your switches are saved locally. The Model Test Optimiser is unchanged.</p>`;
+ target.innerHTML=`<h3>League accuracy &amp; manual BET ON/OFF</h3><p class="muted smalltext">Only the 20 retained competitions are listed. Removed competitions are excluded from every test and selector. Only you change the ON/OFF switches. Saved manual settings are retained. Every retained league is included in historical SELECT testing, even when its manual BET ON switch is OFF. An OFF league cannot display a live SELECT/BET ON recommendation. New leagues default ON unless you previously saved a manual OFF choice. Unavailable feeds will be reported as unavailable, not assigned 0% accuracy.</p><div id="fpManualSummary" class="panel">Run Model Test to calculate current combined metrics.</div><div class="tablewrap"><table class="fp-manual-table"><thead><tr><th>League</th><th>Last saved SELECT accuracy</th><th>BET ON</th></tr></thead><tbody>${rows}</tbody></table></div><p id="fpManualNotice" class="muted smalltext">Your switches are saved locally. The Model Test Optimiser is unchanged.</p>`;
 }
 initLeagueSelects();
 // Restore previously approved Model 2 profiles only when no local profile exists.
@@ -3851,12 +3866,12 @@ fpWomenToggle?.addEventListener('click',()=>{fpShowWomensFixtures=false;try{loca
 $("load").addEventListener("click",loadData);$("league").addEventListener("change",()=>{if(state.loaded){$("fixtureStatus").textContent="Competition changed. Refresh predictions to load this league.";}renderFixtures()});$("days").addEventListener("change",renderFixtures);$("sort").addEventListener("change",renderFixtures);
 $("top10").addEventListener("click",()=>{state.topMode=!state.topMode;$("top10").textContent=state.topMode?"Hide Top 10 picks":"Show Top 10 picks";if(state.topMode)renderTop10();else $("topbox").innerHTML=""});
 $("goalThreats").addEventListener("click",()=>{state.goalThreatMode=!state.goalThreatMode;$("goalThreats").textContent=state.goalThreatMode?"Hide Goal Threats":"Show Goal Threats";if(state.goalThreatMode)renderGoalThreats();else $("goalThreatBox").innerHTML=""});
-$("clearAcc").addEventListener("click",()=>{if(confirm("Clear all accumulator selections?")){state.acc=[];store("fp_acc_dual_select_v1",state.acc);renderAccumulator();renderFixtures()}});
+$("clearAcc").addEventListener("click",()=>{if(confirm("Clear all accumulator selections?")){state.acc=[];store("fp_acc_gap_select_v2",state.acc);renderAccumulator();renderFixtures()}});
 document.querySelectorAll('#fixtureFilters button').forEach(b=>b.addEventListener('click',()=>{fpFixtureFilter=b.dataset.fpFilter;renderFixtures()}));
 document.querySelectorAll('#resultFilters button').forEach(b=>b.addEventListener('click',()=>{fpResultFilter=b.dataset.resultFilter;renderHistory()}));
 document.querySelectorAll('#weeklyFilters button').forEach(b=>b.addEventListener('click',()=>{fpWeeklyFilter=b.dataset.weeklyFilter;renderWeeklyTop6()}));
 $("historyDays").addEventListener("change",renderHistory);$("historyLeague").addEventListener("change",renderHistory);$("refreshHistory").addEventListener("click",()=>{if(!state.loading)loadData()});
-$("clearPredictionHistory").addEventListener("click",()=>{if(confirm("Reset all saved pre-match predictions and their accuracy history on this browser? This cannot be undone. Completed match data and Live Centre tracking will remain.")){state.history=[];try{localStorage.removeItem("fp_prediction_history_dual_select_v1")}catch{}void fpDbDelete("fp_prediction_history_dual_select_v1");renderHistory();}});
+$("clearPredictionHistory").addEventListener("click",()=>{if(confirm("Reset all saved pre-match predictions and their accuracy history on this browser? This cannot be undone. Completed match data and Live Centre tracking will remain.")){state.history=[];try{localStorage.removeItem("fp_prediction_history_gap_select_v2")}catch{}void fpDbDelete("fp_prediction_history_gap_select_v2");renderHistory();}});
 for(let i=0;i<=100;i+=10)$("historicalXgChoice").add(new Option(`${i}%`,String(i)));
 for(let i=0;i<=30;i+=5)$("finishingChoice").add(new Option(`${i}%`,String(i)));
 historicalXgStatus();
