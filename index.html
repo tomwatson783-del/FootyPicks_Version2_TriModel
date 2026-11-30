@@ -960,9 +960,9 @@ function selectionWithDraw(diff,prediction,probs,homeGap=state.homeGap,awayGap=s
 
 const state={
  matches:[],loaded:false,loading:false,topMode:false,goalThreatMode:false,
- acc:readStore("fp_acc_balance_fixed_030_125_v2",[]),history:readStore("fp_prediction_history_balance_fixed_030_125_v2",[]).filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)),
+ acc:readStore("fp_acc_balance_fixed_030_125_v2",[]),history:readStore("fp_prediction_history_balance_fixed_030_125_v3",[]).filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)),
  homeGap:.5,awayGap:.5,predictionHomeBoundary:.20,predictionAwayBoundary:.20,leagueInfluence:0,historicalXgInfluence:0,finishingInfluence:0,xgRecords:readStore("fp_historical_xg",{}),hiddenLiveGames:readStore("fp_hidden_live_games",[]),recommendation:null,confidenceRecommendation:null,lastTest:null,activeIndex:1,activeWindow:0,manualWindow:0,mode:"manual",manualIndex:1,minSample:100,confidenceConfig:JSON.parse(JSON.stringify(DEFAULT_CONF)),confidenceMultiplier:3,selectionMethod:"gap",winProb:.50,minimumStability:0,minSelectCoverage:.12,allowDraw:true,drawGap:.20,drawProb:.32,
- liveMatches:[],liveSchedule:[],liveScheduleFilter:"live",weeklyPicks:readStore("fp_weekly_top6_balance_fixed_030_125_v2",[]),liveStats:{},liveHistory:readStore("fp_live_prediction_history_balance_fixed_030_125_v2",[]),liveFilter:"all",liveLeagueFilter:"all",liveSituationFilter:"all",liveLoading:false,liveLastUpdated:null
+ liveMatches:[],liveSchedule:[],liveScheduleFilter:"live",weeklyPicks:readStore("fp_weekly_top6_balance_fixed_030_125_v3",[]),liveStats:{},liveHistory:readStore("fp_live_prediction_history_balance_fixed_030_125_v3",[]),liveFilter:"all",liveLeagueFilter:"all",liveSituationFilter:"all",liveLoading:false,liveLastUpdated:null
 };
 
 function readStore(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}}
@@ -991,17 +991,17 @@ async function fpDbPut(key,value){const db=await fpDb();if(!db)return false;retu
 })}
 async function fpDbDelete(key){const db=await fpDb();if(!db)return;try{db.transaction('records','readwrite').objectStore('records').delete(key)}catch{}}
 const fpOriginalStore=store;
-store=function(key,value){fpOriginalStore(key,value);if(['fp_prediction_history_balance_fixed_030_125_v2','fp_confirmed_bets_v1_balance_fixed_030_125_v2','fp_acc_balance_fixed_030_125_v2','fp_fixture_cache_v2_balance_fixed_030_125_v2'].includes(key))void fpDbPut(key,value)};
+store=function(key,value){fpOriginalStore(key,value);if(['fp_prediction_history_balance_fixed_030_125_v3','fp_confirmed_bets_v1_balance_fixed_030_125_v2','fp_acc_balance_fixed_030_125_v2','fp_fixture_cache_v2_balance_fixed_030_125_v3'].includes(key))void fpDbPut(key,value)};
 async function fpSaveHistory(){
- const saved=await fpDbPut('fp_prediction_history_balance_fixed_030_125_v2',state.history);
+ const saved=await fpDbPut('fp_prediction_history_balance_fixed_030_125_v3',state.history);
  if(!saved){
   // Compact local fallback: keep newest snapshots first rather than failing a multi-MB write.
   for(let n=Math.min(state.history.length,900);n>=50;n=Math.floor(n*.7)){
-   try{localStorage.setItem('fp_prediction_history_balance_fixed_030_125_v2',JSON.stringify(state.history.slice(-n)));return true}catch{}
+   try{localStorage.setItem('fp_prediction_history_balance_fixed_030_125_v3',JSON.stringify(state.history.slice(-n)));return true}catch{}
   }
   return false;
  }
- try{localStorage.setItem('fp_prediction_history_balance_fixed_030_125_v2',JSON.stringify(state.history.slice(-250)))}catch{}
+ try{localStorage.setItem('fp_prediction_history_balance_fixed_030_125_v3',JSON.stringify(state.history.slice(-250)))}catch{}
  return true;
 }
 function fpSaveFixtureCache(){
@@ -1012,12 +1012,12 @@ function fpSaveFixtureCache(){
   balance:m.balance,baseSelection:m.baseSelection,h:m.h,a:m.a,xgDifference:m.xgDifference,mm2Flow:m.mm2Flow,preMatchLocked:m.preMatchLocked
  }));
  // Retain a small same-origin fallback when IndexedDB is unavailable.
- try{localStorage.setItem('fp_fixture_cache_v2_balance_fixed_030_125_v2',JSON.stringify(rows.slice(-350)))}catch{}
- void fpDbPut('fp_fixture_cache_v2_balance_fixed_030_125_v2',rows);
+ try{localStorage.setItem('fp_fixture_cache_v2_balance_fixed_030_125_v3',JSON.stringify(rows.slice(-350)))}catch{}
+ void fpDbPut('fp_fixture_cache_v2_balance_fixed_030_125_v3',rows);
 }
 async function fpRestoreSavedState(){
- const [hist,bets,acc,dbFixtures]=await Promise.all(['fp_prediction_history_balance_fixed_030_125_v2','fp_confirmed_bets_v1_balance_fixed_030_125_v2','fp_acc_balance_fixed_030_125_v2','fp_fixture_cache_v2_balance_fixed_030_125_v2'].map(fpDbGet));
- const fixtures=Array.isArray(dbFixtures)&&dbFixtures.length?dbFixtures:readStore('fp_fixture_cache_v2_balance_fixed_030_125_v2',[]);
+ const [hist,bets,acc,dbFixtures]=await Promise.all(['fp_prediction_history_balance_fixed_030_125_v3','fp_confirmed_bets_v1_balance_fixed_030_125_v2','fp_acc_balance_fixed_030_125_v2','fp_fixture_cache_v2_balance_fixed_030_125_v3'].map(fpDbGet));
+ const fixtures=Array.isArray(dbFixtures)&&dbFixtures.length?dbFixtures:readStore('fp_fixture_cache_v2_balance_fixed_030_125_v3',[]);
  if(Array.isArray(hist)&&hist.length>=state.history.length){
   const merged=new Map([...hist,...state.history].filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)).map(x=>[x.id,x]));
   state.history=[...merged.values()];
@@ -1297,7 +1297,7 @@ for(const id of Object.keys(fpLeagueGate))if(!FP_ACTIVE_LEAGUES.has(id))delete f
 try{localStorage.setItem('fp_league_select_gate_v2',JSON.stringify(fpLeagueGate))}catch(_){}
 function fpLeagueSelectAllowed(id){return !id||fpLeagueGate[id]!==false}
 function fpLeagueGateSave(){try{localStorage.setItem('fp_league_select_gate_v2',JSON.stringify(fpLeagueGate))}catch(_){}}
-let fpFixtureLeagueStats=(()=>{try{return JSON.parse(localStorage.getItem('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v2')||'{}')}catch(_){return {}}})();
+let fpFixtureLeagueStats=(()=>{try{return JSON.parse(localStorage.getItem('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v3')||'{}')}catch(_){return {}}})();
 for(const id of Object.keys(fpFixtureLeagueStats))if(!FP_ACTIVE_LEAGUES.has(id))delete fpFixtureLeagueStats[id];
 function fpFixtureLeagueAccuracy(m){
  const x=fpFixtureLeagueStats[m.leagueId];
@@ -1308,7 +1308,7 @@ function fpFixtureLeagueAccuracy(m){
 /* Portable reference: real audited results supplied by the user on 2026-11-04.
    These are NOT a new 26-league test; provenance remains visible. */
 const FP_BUNDLED_AUDIT={"generated":"2026-11-04T13:12:45.094Z","version":"PREDICTION-DC-V6","leagues":{"uefa.champions":{"predictionWins":21,"predictionCount":45,"selectWins":9,"selectBets":16,"historyFixtures":225,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"nor.1":{"predictionWins":21,"predictionCount":52,"selectWins":10,"selectBets":15,"historyFixtures":259,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"eng.2":{"predictionWins":60,"predictionCount":127,"selectWins":7,"selectBets":13,"historyFixtures":631,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"bra.1":{"predictionWins":40,"predictionCount":95,"selectWins":7,"selectBets":7,"historyFixtures":472,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"eng.3":{"predictionWins":45,"predictionCount":121,"selectWins":11,"selectBets":16,"historyFixtures":602,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"ita.1":{"predictionWins":44,"predictionCount":86,"selectWins":15,"selectBets":17,"historyFixtures":430,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"bel.1":{"predictionWins":32,"predictionCount":66,"selectWins":17,"selectBets":23,"historyFixtures":330,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"eng.1":{"predictionWins":32,"predictionCount":82,"selectWins":9,"selectBets":16,"historyFixtures":410,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"esp.1":{"predictionWins":44,"predictionCount":84,"selectWins":10,"selectBets":12,"historyFixtures":419,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"por.1":{"predictionWins":34,"predictionCount":67,"selectWins":14,"selectBets":14,"historyFixtures":333,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"arg.1":{"predictionWins":47,"predictionCount":118,"selectWins":3,"selectBets":3,"historyFixtures":587,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"},"aut.1":{"predictionWins":17,"predictionCount":43,"selectWins":10,"selectBets":13,"historyFixtures":214,"status":"tested","phase":"final_holdout","selectionBasis":"finalized_model_2_select","source":"bundled_prior_audit"}},"profiles":{}};
-const FP_COMPLETE_REPORT_KEY='fp_complete_model_test_report_v1_balance_fixed_030_125_v2';
+const FP_COMPLETE_REPORT_KEY='fp_complete_model_test_report_v1_balance_fixed_030_125_v3';
 let fpRestoredReport=null;
 let fpResultsProvenance='';
 function fpAccuracyStatsFromReport(j){
@@ -1335,8 +1335,8 @@ function fpMergeAccuracyRecords(newStats){
   if(fpFixtureLeagueStats[id]?.predictionCount>0&&!(v.predictionCount>0))continue;
   fpFixtureLeagueStats[id]={...v};count++;
  }
- try{localStorage.setItem('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v2',JSON.stringify(fpFixtureLeagueStats))}catch(_){ }
- void fpDbPut('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v2',fpFixtureLeagueStats);
+ try{localStorage.setItem('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v3',JSON.stringify(fpFixtureLeagueStats))}catch(_){ }
+ void fpDbPut('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v3',fpFixtureLeagueStats);
  return count;
 }
 function fpAccuracyCell(v){
@@ -1375,7 +1375,7 @@ function fpPruneInactiveReport(value){
 function fpRestoreReport(j,source){
  j=fpPruneInactiveReport(j);
  if(!j||typeof j!=='object'||(!j.leagues&&!j.sequentialSelectAudit&&!j.manualControls))throw Error('This JSON is not a recognised FootyPicks Model Test report.');
- if(j.sequentialSelectAudit?.fixedCriteriaVersion!=="fixed_030_125_v2")throw Error('Run a new SELECT V2 Model Test; older reports are not comparable.');
+ if(j.sequentialSelectAudit?.fixedCriteriaVersion!=="fixed_030_125_v3")throw Error('Run a new SELECT V2 Model Test; older reports are not comparable.');
  const stats=fpAccuracyStatsFromReport(j),count=fpMergeAccuracyRecords(stats);
  if(!count)throw Error('No usable per-league holdout metrics in this report.');
  fpRestoredReport=j;fpResultsProvenance=`${source} · ${j.generated||j.sequentialSelectAudit?.generated||'date unknown'}`;
@@ -1398,7 +1398,7 @@ async function fpRestoreSavedReport(){
  const candidates=[disk,local].filter(Boolean).sort((a,b)=>Date.parse(b.generated||0)-Date.parse(a.generated||0));
  for(const j of candidates){try{fpRestoreReport(j,'saved test');return}catch(_){ }}
  // IndexedDB also restores per-league metrics when localStorage is unavailable.
- const stats=await fpDbGet('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v2');if(stats&&typeof stats==='object')fpMergeAccuracyRecords(stats);
+ const stats=await fpDbGet('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v3');if(stats&&typeof stats==='object')fpMergeAccuracyRecords(stats);
  fpRenderAccuracyControls();
 }
 let fpLastManualAudit=null;
@@ -1725,13 +1725,13 @@ function fpMM2Evaluate(m,previous){
  if(home.late!=null&&away.late!=null)apply('mm2LateGoals','Late goals',.04*(home.late-away.late),Math.min(home.counts.late,away.counts.late),'Historical late-goal tendency');
  return {home,away,evidence,signals,coverage:{homeTimeline:home.timeline,awayTimeline:away.timeline},delta:evidence.reduce((a,x)=>a+x.delta,0)};
 }
-// SELECT V2: raw venue-specific goal balance, last eight completed matches.
+// SELECT V2: use the same weighted team estimates as Model 2.
 const FP_FIXED_BALANCE={winnerMin:.30,loserMin:.30};
 function fpGoalBalance(home,away,prediction){
- const metric=(rows,venue)=>{const r=rows.filter(x=>x.venue===venue).slice(-8);if(r.length<5)return null;const gf=avg(r,x=>Number(x.gf),0),ga=avg(r,x=>Number(x.ga),0);return {gf,ga,net:gf-ga};};
- const h=metric(home,'home'),a=metric(away,'away');
+ const metric=t=>t&&t.count>0&&Number.isFinite(t.attack)&&Number.isFinite(t.defence)?{gf:t.attack,ga:t.defence,net:t.attack-t.defence}:null;
+ const h=metric(home),a=metric(away);
  const w=prediction==='H'?h:prediction==='A'?a:null,l=prediction==='H'?a:prediction==='A'?h:null;
- return {winner:w?.net??null,loser:l?.net??null,winnerGF:w?.gf??null,loserGA:l?.ga??null};
+ return {winner:w?.net??null,loser:l?.net??null,winnerGF:w?.gf??null,winnerGA:w?.ga??null,loserGF:l?.gf??null,loserGA:l?.ga??null};
 }
 function fpBalancePass(b,c){return !!b&&Number.isFinite(b.winner)&&Number.isFinite(b.loser)&&b.winner+1e-9>=c.winnerMin&&b.loser-1e-9<=-c.loserMin&&b.winnerGF>1.25&&b.loserGA>1.25;}
 function fpBalanceRows(rows,c){return rows.map(r=>{const selected=r.selected&&(!c||fpBalancePass(r.balance,c));return {...r,selected,correct:selected&&r.prediction===r.actual};});}
@@ -1773,7 +1773,7 @@ function calculatePrediction(m,previous,model,confidenceConfig=state.confidenceC
  const windowAgreement=windowPredictions.filter(v=>v===prediction).length/Math.max(1,windowPredictions.length);
  let selection=selectionWithDraw(xgDifference,prediction,dist.probs,model.homeGap??state.homeGap,model.awayGap??state.awayGap,model.drawGap??state.drawGap,model.drawProb??state.drawProb,model.allowDraw??state.allowDraw,windowAgreement);
  const baseSelection=selection;
- const balance=fpGoalBalance(rawHomeHist,rawAwayHist,prediction);
+ const balance=fpGoalBalance(h,a,prediction);
  if(model.goalBalance&&["H","A"].includes(selection)&&!fpBalancePass(balance,model.goalBalance))selection="N";
  const risk=matchRiskAssessment(rawHomeHist,rawAwayHist,teamRatings,prediction);
  // Risk warnings reduce the apparent certainty instead of changing the score-led pick.
@@ -1869,13 +1869,13 @@ function fpFixedChecks(m){
  const b=m.balance;if(!b||!['H','A'].includes(m.prediction))return '';
  const f=v=>Number.isFinite(v)?v.toFixed(2):'—';
  const checks=[['Winner net ≥ +0.30',b.winner,Number.isFinite(b.winner)&&b.winner+1e-9>=.30],['Winner scored > 1.25',b.winnerGF,b.winnerGF>1.25],['Loser net ≤ −0.30',b.loser,Number.isFinite(b.loser)&&b.loser-1e-9<=-.30],['Loser conceded > 1.25',b.loserGA,b.loserGA>1.25]];
- return `<div class="muted smalltext">SELECT checks (last 8 venue matches; min 5): ${checks.map(([n,v,ok])=>`${n}: ${f(v)} ${ok?'✓':'✗'}`).join(' · ')} · Existing SELECT: ${m.baseSelection===m.prediction?'PASS':'FAIL / unavailable'} · League: ${fpLeagueSelectAllowed(m.leagueId)?'ON':'OFF'}</div>`;
+ return `<div class="muted smalltext">SELECT checks (Model 2 weighted estimates): Winner scored ${f(b.winnerGF)} / conceded ${f(b.winnerGA)} · Loser scored ${f(b.loserGF)} / conceded ${f(b.loserGA)} ·  ${checks.map(([n,v,ok])=>`${n}: ${f(v)} ${ok?'✓':'✗'}`).join(' · ')} · Existing SELECT: ${m.baseSelection===m.prediction?'PASS':'FAIL / unavailable'} · League: ${fpLeagueSelectAllowed(m.leagueId)?'ON':'OFF'}</div>`;
 }
 function comparisonRows(m){
  const frozen=state.history?.find(x=>x.id===eventId(m));
  const original=m.originalPrediction||frozen?.original;
  const full=false;
- const cell=(v,label)=>{if(!v)return `<div class="model-cell"><div class="model-title">${label}</div><div class="model-sub">Prediction unavailable</div></div>`;const chosen=v.selection===v.prediction&&fpLeagueSelectAllowed(m.leagueId);return `<div class="model-cell"><div class="model-title">${label}</div><div class="model-primary"><span class="model-score">${esc(v.predictedScore||'—')}</span><span class="model-outcome">${outcomeName(v.prediction)}</span></div><div class="model-sub">Home xG ${Number(v.homeLambda).toFixed(2)} · Away xG ${Number(v.awayLambda).toFixed(2)} · Gap ${Number(v.xgDifference??(v.homeLambda-v.awayLambda)).toFixed(2)}</div><div class="model-bottom"><span class="${chosen?'model-select':'model-no-select'}">${chosen?'SELECT '+outcomeName(v.selection).toUpperCase():'NO SELECT'}</span><span class="model-confidence">${fpMinimalConfidenceBadge(fpDisplayConfidence(m,v.confidence))}</span></div></div>`};
+ const cell=(v,label)=>{if(!v)return `<div class="model-cell"><div class="model-title">${label}</div><div class="model-sub">Prediction unavailable</div></div>`;const chosen=fpModelFlags(m).selected;return `<div class="model-cell"><div class="model-title">${label}</div><div class="model-primary"><span class="model-score">${esc(v.predictedScore||'—')}</span><span class="model-outcome">${outcomeName(v.prediction)}</span></div><div class="model-sub">Home xG ${Number(v.homeLambda).toFixed(2)} · Away xG ${Number(v.awayLambda).toFixed(2)} · Gap ${Number(v.xgDifference??(v.homeLambda-v.awayLambda)).toFixed(2)}</div><div class="model-bottom"><span class="${chosen?'model-select':'model-no-select'}">${chosen?'SELECT '+outcomeName(v.selection).toUpperCase():'NO SELECT'}</span><span class="model-confidence">${fpMinimalConfidenceBadge(fpDisplayConfidence(m,v.confidence))}</span></div></div>`};
  return `<div class="fixture-comparison">${fpStatusTag(m)} ${fpDrawDetail(m)}<div class="model-grid ${full?'':'two-models'}">${full?cell(original,'01 · League-adjusted'):''}${cell(m,'Model 2 · Team form')}</div>${probsHtml(m)}${fpFixedChecks(m)}</div>`;
 }
 
@@ -1893,7 +1893,7 @@ function comparisonSummary(list){
 
 // Per-league Model 2 parameters fitted on earlier matches and approved on validation.
 // Same prediction and MM2 code path; no new selection conditions are introduced.
-const FP_LEAGUE_MODEL_KEY='fp_model2_validated_league_profiles_v2_fixed_030_125';
+const FP_LEAGUE_MODEL_KEY='fp_model2_validated_league_profiles_v3_fixed_030_125';
 let fpLeagueModelProfiles={};
 try{const saved=JSON.parse(localStorage.getItem(FP_LEAGUE_MODEL_KEY)||'{}');if(saved&&typeof saved==='object')fpLeagueModelProfiles=saved;}catch(_){ }
 for(const id of Object.keys(fpLeagueModelProfiles))if(!FP_ACTIVE_LEAGUES.has(id))delete fpLeagueModelProfiles[id];
@@ -2021,7 +2021,7 @@ function upcoming(){
 }
 function fpModelFlags(m){
  const strategy='2',single=true;
- const teamSelected=['H','A'].includes(m.prediction)&&m.selection===m.prediction;
+ const teamSelected=['H','A'].includes(m.prediction)&&m.selection===m.prediction&&fpBalancePass(m.balance,FP_FIXED_BALANCE);
  const selected=teamSelected && fpLeagueSelectAllowed(m.leagueId);
  return {valid:['H','D','A'].includes(m.prediction),matching:teamSelected,count:1,selected,consensus:selected,disagree:false,strategy,outcome:selected?m.prediction:'N'};
 }
@@ -2657,7 +2657,7 @@ async function fpSequentialSwitchAudit(matches){
    for(const x of fixturesByLeague[league]||[]){
     if(x.phase==='training')continue;
     if(++count%12===0){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
-    try{const p=calculatePrediction(x.m,x.past,finalModel);const selected=['H','A'].includes(p.prediction)&&p.selection===p.prediction;rows.push({id:x.id,league,phase:x.phase,prediction:p.prediction,actual:x.actual,selected,correct:selected&&p.prediction===x.actual,balance:p.balance,confidence:p.confidence});}catch(_){fpAdaptiveFailures++;}
+    try{const p=calculatePrediction(x.m,x.past,{...finalModel,goalBalance:null});const selected=['H','A'].includes(p.prediction)&&p.selection===p.prediction;rows.push({id:x.id,league,phase:x.phase,prediction:p.prediction,actual:x.actual,selected,correct:selected&&p.prediction===x.actual,balance:p.balance,confidence:p.confidence});}catch(_){fpAdaptiveFailures++;}
    }
    const v=rows.filter(r=>r.phase==='validation'),h=rows.filter(r=>r.phase==='holdout'),config=FP_FIXED_BALANCE;
    const ev=fpBalanceRows(v,config),eh=fpBalanceRows(h,config);effectiveV.push(...ev);effectiveH.push(...eh);
@@ -2665,7 +2665,7 @@ async function fpSequentialSwitchAudit(matches){
    balanceReport[league]={config,baselineValidation:fpAuditMetric(v),validation:fpAuditMetric(ev),baselineHoldout:fpAuditMetric(h),holdout:fpAuditMetric(eh)};
   }
   result.goalBalance=balanceReport;
-  result.fixedCriteriaVersion="fixed_030_125_v2";result.effectiveRows={validationRows:effectiveV,holdoutRows:effectiveH};
+  result.fixedCriteriaVersion="fixed_030_125_v3";result.effectiveRows={validationRows:effectiveV,holdoutRows:effectiveH};
   for(const x of leagueResults){const r=balanceReport[x.id];if(!r)continue;x.validationAll=r.validation;x.holdoutOptimized=r.holdout;x.holdoutBaseline=r.baselineHoldout;x.holdoutAfterGate=fpAuditMetric(gateRows(effectiveH.filter(y=>y.league===x.id),appliedGate));}
   result.validation.predictorOptimized=fpAuditMetric(effectiveV);result.validation.final=fpAuditMetric(gateRows(effectiveV,appliedGate));result.holdout.predictorOptimized=fpAuditMetric(effectiveH);result.holdout.final=fpAuditMetric(gateRows(effectiveH,appliedGate));
   // Preserve validated profiles for retained leagues outside a partial test.
@@ -2697,8 +2697,8 @@ async function fpSequentialSwitchAudit(matches){
   result.mm2LeagueAvailability=Object.fromEntries(Object.entries(groups).map(([id,rows])=>{const covered=rows.filter(m=>fpMM2Goals(m).length>0).length;return [id,{goalTimelineMatches:covered,finishedMatches:rows.length,mm2EventTraitsEnabled:covered>=4,reason:covered>=4?'Event traits available when both teams have sufficient past timelines':'Event-dependent MM2 traits automatically omitted; draw tendency remains available'}]}));
   fpFixtureLeagueStats=Object.fromEntries(Object.keys(LEAGUES).map(id=>{const rows=effectiveH.filter(r=>r.league===id),selected=rows.filter(r=>r.selected),general=rows.slice(-FP_TEST_OUTCOME_TARGET);return [id,{predictionWins:general.filter(r=>r.prediction===r.actual).length,predictionCount:general.length,selectWins:selected.filter(r=>r.correct).length,selectBets:selected.length,phase:"last_200_chronological_outcomes",selectionBasis:"finalized_model_2_select",historyFixtures:(groups[id]||[]).length,status:general.length===FP_TEST_OUTCOME_TARGET?'tested_200':(general.length?'partial_holdout':(groups[id]?.length?'insufficient_chronological_history':'no_finished_history'))}]}));
   for(const v of Object.values(fpFixtureLeagueStats))v.source='new_full_test';
-  try{localStorage.setItem('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v2',JSON.stringify(fpFixtureLeagueStats))}catch(_){}
-  void fpDbPut('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v2',fpFixtureLeagueStats);
+  try{localStorage.setItem('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v3',JSON.stringify(fpFixtureLeagueStats))}catch(_){}
+  void fpDbPut('fp_fixture_league_accuracy_v1_balance_fixed_030_125_v3',fpFixtureLeagueStats);
   fpLastManualAudit={validationRows:effectiveV,holdoutRows:effectiveH};
   if(state.loaded&&state.matches.length){updatePredictions(state.matches);snapshotPredictions(state.matches);fpSaveFixtureCache();}
   renderFixtures();
@@ -3000,7 +3000,7 @@ function updateLiveHistory(completedMatches,liveMatches){
   const row={key,eventId:eventId(match),leagueId:match.leagueId,league:match.league,home:match.home,away:match.away,minute:assessment.minute,bucket,score:`${assessment.hs}–${assessment.as}`,pressure:assessment.pressure,stats:{home:{...(liveStats.home||{})},away:{...(liveStats.away||{})}},probs:{H:live.H/100,D:live.D/100,A:live.A/100},preGame:{H:Number((match.preGameProbs||match.probs)?.H??1/3),D:Number((match.preGameProbs||match.probs)?.D??1/3),A:Number((match.preGameProbs||match.probs)?.A??1/3)},savedAt:new Date().toISOString()};
   history.push(row);byId.set(key,row);
  }
- state.liveHistory=history.filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)).slice(-3000);store("fp_live_prediction_history_balance_fixed_030_125_v2",state.liveHistory);
+ state.liveHistory=history.filter(x=>FP_ACTIVE_LEAGUES.has(x.leagueId)).slice(-3000);store("fp_live_prediction_history_balance_fixed_030_125_v3",state.liveHistory);
 }
 function renderLiveValidation(){
  const target=$("liveValidationStats");if(!target)return;
@@ -3366,7 +3366,7 @@ function renderWeeklyTop6(){
  }
  const currentById=new Map(state.matches.map(m=>[eventId(m),m]));
  for(const pick of state.weeklyPicks){const m=currentById.get(pick.id);if(m&&isFinished(m)){pick.actualScore=`${m.homeScore}–${m.awayScore}`;pick.actualOutcome=getOutcome(m.homeScore,m.awayScore)}}
- state.weeklyPicks=state.weeklyPicks.slice(-250);store("fp_weekly_top6_balance_fixed_030_125_v2",state.weeklyPicks);
+ state.weeklyPicks=state.weeklyPicks.slice(-250);store("fp_weekly_top6_balance_fixed_030_125_v3",state.weeklyPicks);
  document.querySelectorAll('#weeklyFilters button').forEach(b=>b.classList.toggle('active',b.dataset.weeklyFilter===fpWeeklyFilter));
  const shown=rows.length;
  // Backfill metadata for saved picks created by earlier versions, without changing their predictions.
@@ -3853,7 +3853,7 @@ document.querySelectorAll('#fixtureFilters button').forEach(b=>b.addEventListene
 document.querySelectorAll('#resultFilters button').forEach(b=>b.addEventListener('click',()=>{fpResultFilter=b.dataset.resultFilter;renderHistory()}));
 document.querySelectorAll('#weeklyFilters button').forEach(b=>b.addEventListener('click',()=>{fpWeeklyFilter=b.dataset.weeklyFilter;renderWeeklyTop6()}));
 $("historyDays").addEventListener("change",renderHistory);$("historyLeague").addEventListener("change",renderHistory);$("refreshHistory").addEventListener("click",()=>{if(!state.loading)loadData()});
-$("clearPredictionHistory").addEventListener("click",()=>{if(confirm("Reset all saved pre-match predictions and their accuracy history on this browser? This cannot be undone. Completed match data and Live Centre tracking will remain.")){state.history=[];try{localStorage.removeItem("fp_prediction_history_balance_fixed_030_125_v2")}catch{}void fpDbDelete("fp_prediction_history_balance_fixed_030_125_v2");renderHistory();}});
+$("clearPredictionHistory").addEventListener("click",()=>{if(confirm("Reset all saved pre-match predictions and their accuracy history on this browser? This cannot be undone. Completed match data and Live Centre tracking will remain.")){state.history=[];try{localStorage.removeItem("fp_prediction_history_balance_fixed_030_125_v3")}catch{}void fpDbDelete("fp_prediction_history_balance_fixed_030_125_v3");renderHistory();}});
 for(let i=0;i<=100;i+=10)$("historicalXgChoice").add(new Option(`${i}%`,String(i)));
 for(let i=0;i<=30;i+=5)$("finishingChoice").add(new Option(`${i}%`,String(i)));
 historicalXgStatus();
