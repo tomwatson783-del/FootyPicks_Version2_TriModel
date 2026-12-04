@@ -1148,12 +1148,12 @@ function fpIsCurrentMonth(month){const d=new Date();return month===`${d.getUTCFu
 function fpMonthCacheValid(key,month){return fpCompletedMonthCache.has(key)&&(month<monthsBack(1)[0]||(Date.now()-(fpCompletedMonthCacheTime.get(key)||0)<25000)) && fpCompletedMonthCache.get(key).length>0}
 // Live Centre intentionally bypasses Model Test's historical month cache.
 const fpLiveRejected=new Map(),fpLivePending=new Map();
-function fpScoreboardDates(value){if(!/^\d{6}$/.test(value))return value;const y=+value.slice(0,4),m=+value.slice(4);return value+'01-'+value+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0');}
+function fpScoreboardDates(value){return value;}
 const fpDiag={started:null,requests:[],errors:[],coverage:{},progress:{}};
 function fpDiagPush(key,value){const a=fpDiag[key];a.push(value);if(a.length>2000)a.shift();}
 function fpDiagError(stage,id,e){fpDiagPush('errors',{stage,league:id,message:String(e?.message||e),stack:String(e?.stack||'').slice(0,1500)});}
-function fpDiagnosticJSON(){return JSON.stringify({version:'diagnostic-1',browser:navigator.userAgent,...fpDiag,leagues:Object.keys(LEAGUES).map(id=>({id,name:LEAGUES[id],accuracy:fpFixtureLeagueStats[id]||null,weight:fpOppWeight(id),gap:fpGap(id),enhanced:fpEnhancedOn(id),cachedWeights:Object.keys(fpOppAuditRows[id]||{})}))},null,2);}
-async function fpScoreboard(id,date,signal){const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${id}/scoreboard?dates=${fpScoreboardDates(date)}&limit=1000`;const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,10000),started=performance.now();let status=null;if(signal?.aborted){clearTimeout(timer);throw Error('Request cancelled');}signal?.addEventListener('abort',abort,{once:true});try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});status=r.status;if(!r.ok)throw Error('ESPN HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.events))throw Error('Invalid ESPN scoreboard response');const rows=j.events.map(e=>normaliseEvent(e,id)).filter(Boolean);fpDiagPush('requests',{id,date,url,status,events:j.events.length,normalised:rows.length,finished:rows.filter(isFinished).length,ms:Math.round(performance.now()-started)});return rows;}catch(e){fpDiagPush('requests',{id,date,url,status,error:String(e.message),ms:Math.round(performance.now()-started)});throw e;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
+function fpDiagnosticJSON(){return JSON.stringify({version:'diagnostic-2',browser:navigator.userAgent,...fpDiag,leagues:Object.keys(LEAGUES).map(id=>({id,name:LEAGUES[id],accuracy:fpFixtureLeagueStats[id]||null,weight:fpOppWeight(id),gap:fpGap(id),enhanced:fpEnhancedOn(id),cachedWeights:Object.keys(fpOppAuditRows[id]||{})}))},null,2);}
+async function fpScoreboard(id,date,signal){const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${id}/scoreboard?dates=${fpScoreboardDates(date)}&limit=1000`;const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,10000),started=performance.now();let status=null,body=null;if(signal?.aborted){clearTimeout(timer);throw Error('Request cancelled');}signal?.addEventListener('abort',abort,{once:true});try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});status=r.status;if(!r.ok){body=(await r.text()).slice(0,500);throw Error('ESPN HTTP '+r.status);}const j=await r.json();if(!Array.isArray(j.events))throw Error('Invalid ESPN scoreboard response');const rows=j.events.map(e=>normaliseEvent(e,id)).filter(Boolean);fpDiagPush('requests',{id,date,url,status,events:j.events.length,normalised:rows.length,finished:rows.filter(isFinished).length,ms:Math.round(performance.now()-started)});return rows;}catch(e){fpDiagPush('requests',{id,date,url,status,body,error:String(e.message),ms:Math.round(performance.now()-started)});throw e;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
 
 async function fpLiveFetchMonth(id,month){const key=id+'|'+month;if(fpLivePending.has(key))return fpLivePending.get(key);if((fpLiveRejected.get(key)?.until||0)>Date.now())throw Error(fpLiveRejected.get(key).message);const job=fpScoreboard(id,month).catch(e=>{if(/HTTP (400|404|410)/.test(e.message))fpLiveRejected.set(key,{until:Date.now()+3600000,message:e.message});throw e;}).finally(()=>fpLivePending.delete(key));fpLivePending.set(key,job);return job;}
 
@@ -1176,7 +1176,7 @@ async function fetchMonth(id,month,signal=null){
  if(signal){
   const stored=await fpTestStoredMonth(id,month);
   if(stored?.length && month<monthsBack(1)[0]){fpCompletedMonthCache.set(cacheKey,stored);fpCompletedMonthCacheTime.set(cacheKey,Date.now());return stored;}
-  const matches=await fpFetchMonthUncached(id,month,signal);
+  let matches;try{matches=await fpFetchMonthUncached(id,month,signal);}catch(e){if(!signal.aborted&&stored?.length)return stored;throw e;}
   fpCompletedMonthCache.set(cacheKey,matches);fpCompletedMonthCacheTime.set(cacheKey,Date.now());
   if(matches.length)void fpTestSaveMonth(id,month,matches);
   return matches;
@@ -1196,37 +1196,25 @@ async function fetchLeague(id,n=6,progress=()=>{},options={}){
  const adaptive=!!options.adaptiveHistory;
  const months=adaptive?monthsBack(n).reverse():monthsBack(n),all=[],failed=[];let next=0,done=0;
  let finishedCount=0;const targetFinished=360,minMonths=1;
- const signal=options.signal;
+ const signal=options.signal;let consecutiveFailures=0;
  async function getMonthWithRetry(month){
-  let lastError;
-  for(let attempt=0;attempt<2;attempt++){
-  
-   if(signal?.aborted)throw Error("Test cancelled by user.");
-   try{return await fetchMonth(id,month,signal)}
-   catch(e){
-    if(signal?.aborted)throw Error("Test cancelled by user.");
-    lastError=e;
-    if(/HTTP (400|401|403|404|410|429)/.test(String(e.message))){progress({league:id,month,state:'failed',error:String(e.message)});throw e;}
-    progress({league:id,month,attempt:attempt+1,state:attempt<1?'retry':'failed',error:String(e?.message||e)});
+  if(signal?.aborted)throw Error("Test cancelled by user.");
+  return fetchMonth(id,month,signal);
 
-    if(attempt<1)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
-   }
-  }
-  throw lastError||new Error("ESPN request failed");
  }
  async function worker(){
   while(next<months.length){
    if(signal?.aborted)throw Error("Test cancelled by user.");
-   if(adaptive&&done>=minMonths&&finishedCount>=targetFinished)break;
+   if(adaptive&&((done>=minMonths&&finishedCount>=targetFinished)||consecutiveFailures>=2))break;
    const month=months[next++];
    progress({league:id,month,state:fpCompletedMonthCache.has(id+':'+month)?'cached':'start'});
-   try{const batch=await getMonthWithRetry(month);all.push(...batch);finishedCount+=batch.filter(isFinished).length}
-   catch(e){if(signal?.aborted)throw Error("Test cancelled by user.");failed.push({league:id,month,error:String(e?.message||e)});console.warn("ESPN month request failed",id,month,e?.message||e)}
+   try{const batch=await getMonthWithRetry(month);all.push(...batch);finishedCount+=batch.filter(isFinished).length;consecutiveFailures=0}
+   catch(e){if(signal?.aborted)throw Error("Test cancelled by user.");consecutiveFailures++;failed.push({league:id,month,error:String(e?.message||e)});console.warn("ESPN month request failed",id,month,e?.message||e)}
    finally{done++;progress({league:id,month,state:'done',failed:failed.length>0&&failed[failed.length-1].month===month})}
   }
  }
  await Promise.all(Array.from({length:adaptive?1:Math.min(2,months.length)},()=>worker()));
- if(adaptive&&done<months.length){for(let i=done;i<months.length;i++)progress({league:id,month:months[i],state:'done',skipped:true,adaptive:true});}
+ if(adaptive&&done<months.length){for(let i=done;i<months.length;i++){if(signal?.aborted)throw Error('Test cancelled by user.');if(consecutiveFailures>=2&&finishedCount<targetFinished){const key=id+':'+months[i],cached=fpCompletedMonthCache.get(key)||await fpTestStoredMonth(id,months[i]);if(cached?.length){all.push(...cached);finishedCount+=cached.filter(isFinished).length;}}progress({league:id,month:months[i],state:'done',skipped:true,adaptive:true});}}
  const unique=new Map();all.forEach(m=>unique.set(eventId(m),m));
  return {matches:[...unique.values()].sort((a,b)=>new Date(a.date)-new Date(b.date)),failed};
 }
@@ -3125,8 +3113,8 @@ async function fetchLive(){
   async function liveWorker(){while(nextLeague<ids.length){
    const pos=nextLeague++,id=ids[pos],now=new Date();
    const month=`${now.getUTCFullYear()}${String(now.getUTCMonth()+1).padStart(2,"0")}`;
-   try{const dates=[-1,1].map(offset=>new Date(now.getTime()+offset*86400000).toISOString().slice(0,10).replace(/-/g,''));
-    results[pos]=await fpLiveFetchMonth(id,dates.join('-'));}catch(e){
+   try{const date=now.toISOString().slice(0,10).replace(/-/g,'');
+    results[pos]=await fpLiveFetchMonth(id,date);}catch(e){
     failures.push(`${LEAGUES[id]||id}: ${String(e?.message||e)}`);
     console.warn("Live Centre league feed unavailable",id,e);results[pos]=[];
    }
