@@ -1145,15 +1145,16 @@ const fpCompletedMonthCache=new Map();
 // A month containing active fixtures must not be held indefinitely in memory.
 const fpCompletedMonthCacheTime=new Map();
 function fpIsCurrentMonth(month){const d=new Date();return month===`${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,"0")}`}
-function fpMonthCacheValid(key,month){return fpCompletedMonthCache.has(key)&&(month<monthsBack(1)[0]||(Date.now()-(fpCompletedMonthCacheTime.get(key)||0)<25000)) && fpCompletedMonthCache.get(key).length>0}
+function fpMonthCacheValid(key,month){return fpCompletedMonthCache.has(key)&&(month<monthsBack(1)[0]||(Date.now()-(fpCompletedMonthCacheTime.get(key)||0)<25000))}
 // Live Centre intentionally bypasses Model Test's historical month cache.
 const fpLiveRejected=new Map(),fpLivePending=new Map();
 function fpScoreboardDates(value){return value;}
 const fpDiag={started:null,requests:[],errors:[],coverage:{},progress:{}};
 function fpDiagPush(key,value){const a=fpDiag[key];a.push(value);if(a.length>2000)a.shift();}
 function fpDiagError(stage,id,e){fpDiagPush('errors',{stage,league:id,message:String(e?.message||e),stack:String(e?.stack||'').slice(0,1500)});}
-function fpDiagnosticJSON(){return JSON.stringify({version:'diagnostic-2',browser:navigator.userAgent,...fpDiag,leagues:Object.keys(LEAGUES).map(id=>({id,name:LEAGUES[id],accuracy:fpFixtureLeagueStats[id]||null,weight:fpOppWeight(id),gap:fpGap(id),enhanced:fpEnhancedOn(id),cachedWeights:Object.keys(fpOppAuditRows[id]||{})}))},null,2);}
-async function fpScoreboard(id,date,signal){const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${id}/scoreboard?dates=${fpScoreboardDates(date)}&limit=100`;const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,10000),started=performance.now();let status=null,body=null;if(signal?.aborted){clearTimeout(timer);throw Error('Request cancelled');}signal?.addEventListener('abort',abort,{once:true});try{const r=await fetch(url,{signal:c.signal});status=r.status;if(!r.ok){body=(await r.text()).slice(0,500);throw Error('ESPN HTTP '+r.status);}const j=await r.json();if(!Array.isArray(j.events))throw Error('Invalid ESPN scoreboard response');const rows=j.events.map(e=>normaliseEvent(e,id)).filter(Boolean);fpDiagPush('requests',{id,date,url,status,events:j.events.length,normalised:rows.length,finished:rows.filter(isFinished).length,ms:Math.round(performance.now()-started)});return rows;}catch(e){fpDiagPush('requests',{id,date,url,status,body,error:String(e.message),ms:Math.round(performance.now()-started)});throw e;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
+function fpDiagnosticJSON(){return JSON.stringify({version:'diagnostic-3-performance',browser:navigator.userAgent,...fpDiag,leagues:Object.keys(LEAGUES).map(id=>({id,name:LEAGUES[id],accuracy:fpFixtureLeagueStats[id]||null,weight:fpOppWeight(id),gap:fpGap(id),enhanced:fpEnhancedOn(id),cachedWeights:Object.keys(fpOppAuditRows[id]||{})}))},null,2);}
+const fpEndpointRejected=new Map();
+async function fpScoreboard(id,date,signal){if((fpEndpointRejected.get(id)||0)>Date.now())throw Error("ESPN events endpoint unavailable (cached rejection)");const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${id}/scoreboard?dates=${fpScoreboardDates(date)}&limit=100`;const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,10000),started=performance.now();let status=null,body=null;if(signal?.aborted){clearTimeout(timer);throw Error('Request cancelled');}signal?.addEventListener('abort',abort,{once:true});try{const r=await fetch(url,{signal:c.signal});status=r.status;if(!r.ok){body=(await r.text()).slice(0,500);if(status===400&&body.includes("Failed to get events endpoint"))fpEndpointRejected.set(id,Date.now()+3600000);throw Error('ESPN HTTP '+r.status);}const j=await r.json();if(!Array.isArray(j.events))throw Error('Invalid ESPN scoreboard response');const rows=j.events.map(e=>normaliseEvent(e,id)).filter(Boolean);fpDiagPush('requests',{id,date,url,status,events:j.events.length,normalised:rows.length,finished:rows.filter(isFinished).length,ms:Math.round(performance.now()-started)});return rows;}catch(e){fpDiagPush('requests',{id,date,url,status,body,error:String(e.message),ms:Math.round(performance.now()-started)});throw e;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
 
 async function fpLiveFetchMonth(id,month){const key=id+'|'+month;if(fpLivePending.has(key))return fpLivePending.get(key);if((fpLiveRejected.get(key)?.until||0)>Date.now())throw Error(fpLiveRejected.get(key).message);const job=fpScoreboard(id,month).catch(e=>{if(/HTTP (400|404|410)/.test(e.message))fpLiveRejected.set(key,{until:Date.now()+3600000,message:e.message});throw e;}).finally(()=>fpLivePending.delete(key));fpLivePending.set(key,job);return job;}
 
@@ -1175,10 +1176,10 @@ async function fetchMonth(id,month,signal=null){
  if(fpMonthCacheValid(cacheKey,month))return fpCompletedMonthCache.get(cacheKey);
  if(signal){
   const stored=await fpTestStoredMonth(id,month);
-  if(stored?.length && month<monthsBack(1)[0]){fpCompletedMonthCache.set(cacheKey,stored);fpCompletedMonthCacheTime.set(cacheKey,Date.now());return stored;}
+  if(stored!==null && month<monthsBack(1)[0]){fpCompletedMonthCache.set(cacheKey,stored);fpCompletedMonthCacheTime.set(cacheKey,Date.now());return stored;}
   let matches;try{matches=await fpFetchMonthUncached(id,month,signal);}catch(e){if(!signal.aborted&&stored?.length)return stored;throw e;}
   fpCompletedMonthCache.set(cacheKey,matches);fpCompletedMonthCacheTime.set(cacheKey,Date.now());
-  if(matches.length)void fpTestSaveMonth(id,month,matches);
+  void fpTestSaveMonth(id,month,matches);
   return matches;
  }
  const key=id+":"+month,prior=fpMonthRequests.get(key),now=Date.now();
@@ -1209,7 +1210,7 @@ async function fetchLeague(id,n=6,progress=()=>{},options={}){
    const month=months[next++];
    progress({league:id,month,state:fpCompletedMonthCache.has(id+':'+month)?'cached':'start'});
    try{const batch=await getMonthWithRetry(month);all.push(...batch);finishedCount+=batch.filter(isFinished).length;consecutiveFailures=0}
-   catch(e){if(signal?.aborted)throw Error("Test cancelled by user.");consecutiveFailures++;failed.push({league:id,month,error:String(e?.message||e)});console.warn("ESPN month request failed",id,month,e?.message||e)}
+   catch(e){if(signal?.aborted)throw Error("Test cancelled by user.");consecutiveFailures=(fpEndpointRejected.get(id)||0)>Date.now()?2:consecutiveFailures+1;failed.push({league:id,month,error:String(e?.message||e)});console.warn("ESPN month request failed",id,month,e?.message||e)}
    finally{done++;progress({league:id,month,state:'done',failed:failed.length>0&&failed[failed.length-1].month===month})}
   }
  }
@@ -1282,11 +1283,13 @@ function windowStats(hist,n,unused){
 const WIN_RANK_DEFAULT={league:{enabled:true,strength:.20,windows:[15,10,5],weights:[.3,.3,.4]},team:{enabled:true,strength:.20,windows:[15,10,5],weights:[.3,.3,.4]}};
 let winRankSettings=JSON.parse(JSON.stringify(WIN_RANK_DEFAULT));
 function readWinRankSettings(){try{const stored=JSON.parse(localStorage.getItem('fp_win_rank_shared_v1')||'{}');return Object.fromEntries(['league','team'].map(k=>[k,{...WIN_RANK_DEFAULT[k],...(stored[k]||{})}]))}catch(e){return JSON.parse(JSON.stringify(WIN_RANK_DEFAULT))}}
+const fpRankSnapshotCache=new WeakMap();
 function winRankTable(previous,config){
+ const cacheable=fpTestHistoryCache.has(previous),key=JSON.stringify([config.windows,config.weights]);let memo=fpRankSnapshotCache.get(previous);if(cacheable&&memo?.has(key))return memo.get(key);
  const keys=new Set();for(const m of previous.filter(isFinished)){keys.add(teamKey(m,'H'));keys.add(teamKey(m,'A'))}
  const weights=config.weights,ws=weights.reduce((a,b)=>a+b,0)||1;
  const entries=[...keys].map(key=>{const hist=historyForTeam(previous,key);const score=config.windows.reduce((sum,n,i)=>{const sample=hist.slice(-n);return sum+(weights[i]||0)*(sample.length?sample.filter(x=>x.result==='W').length/sample.length:.5)},0)/ws;return{key,score,count:hist.length}}).sort((a,b)=>b.score-a.score||b.count-a.count||a.key.localeCompare(b.key));
- return new Map(entries.map((row,i)=>[row.key,{...row,rank:i+1,total:entries.length}]));
+ const result=new Map(entries.map((row,i)=>[row.key,{...row,rank:i+1,total:entries.length}]));if(cacheable){if(!memo){memo=new Map();fpRankSnapshotCache.set(previous,memo);}memo.set(key,result);}return result;
 }
 let fpOppWeights=readStore('fp_relative_opp_weights_v1',{});
 function fpOppWeight(id){return [.1,.2,.3,.4].includes(fpOppWeights[id])?fpOppWeights[id]:.2;}
@@ -1816,13 +1819,7 @@ function calculatePrediction(m,previous,model,confidenceConfig=state.confidenceC
  const rawHomeHist=historyForTeam(previous,homeKey),rawAwayHist=historyForTeam(previous,awayKey);
  // Build current league-only team ratings from the available completed results.
  // These ratings are refreshed for every fixture, so opposition quality is not static.
- const teamKeys=new Set();for(const row of previous){teamKeys.add(teamKey(row,"H"));teamKeys.add(teamKey(row,"A"))}
- const teamRatings=new Map();
- for(const key of teamKeys){
-  const hist=historyForTeam(previous,key);
-  const stats=blendedStats(hist,model,la);
-  teamRatings.set(key,stats);
- }
+ const teamRatings={get(key){const hist=historyForTeam(previous,key);return hist.length?blendedStats(hist,model,la):undefined;}};
  const rankCfg={...WIN_RANK_DEFAULT.team,...(model.rankConfig||{}),strength:model.oppositionWeight??fpOppWeight(m.leagueId)};
  const ranks=fpSwitches.opposition?winRankTable(previous,rankCfg):new Map();
  const homeHist=fpRelativeHistory(rawHomeHist,ranks,homeKey,rankCfg.strength),awayHist=fpRelativeHistory(rawAwayHist,ranks,awayKey,rankCfg.strength);
@@ -2510,16 +2507,17 @@ function fpAuditCompare(base,candidate){
  return {addedBets:added.length,addedWins:added.filter(x=>x.correct).length,addedLosses:added.filter(x=>!x.correct).length,removedBets:removed.length,removedWins:removed.filter(x=>x.correct).length,avoidedLosses:removed.filter(x=>!x.correct).length,retainedOpportunities:b.size?([...b.keys()].filter(id=>c.has(id)).length/b.size):null};
 }
 async function fpSequentialSwitchAudit(matches){
+ let lastYield=performance.now();const yieldDue=()=>{testCheckpoint();if(performance.now()-lastYield<45)return false;lastYield=performance.now();return true;};
  const groups={};for(const m of matches.filter(isFinished))(groups[m.leagueId]??=[]).push(m);
  const fixtures=[];
  for(const [league,group] of Object.entries(groups)){
   const rows=group.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date)),n=rows.length;
   const times=rows.map(x=>Date.parse(x.date));
-  let priorEnd=0;
+  let priorEnd=0, snapshotEnd=-1, snapshot=null;
   for(let i=0;i<n;i++){
    const m=rows[i],kick=times[i];if(!Number.isFinite(kick))continue;
    while(priorEnd<n&&times[priorEnd]<kick)priorEnd++;
-   const past=rows.slice(0,priorEnd);if(past.length<8)continue;
+   if(snapshotEnd!==priorEnd){snapshot=rows.slice(0,priorEnd);snapshotEnd=priorEnd;fpTestHistoryCache.set(snapshot,new Map());}const past=snapshot;if(past.length<8)continue;
    fixtures.push({id:league+':'+eventId(m),league,m,past,actual:getOutcome(m.homeScore,m.awayScore),phase:i<Math.max(0,n-200-Math.floor(Math.max(0,n-200)*.25))?'training':i<Math.max(0,n-200)?'validation':'holdout'});
   }
  }
@@ -2604,14 +2602,14 @@ async function fpSequentialSwitchAudit(matches){
    const trainingFixtures=leagueFixtures.filter(x=>x.phase==='training');
    const rankCandidates=[WIN_RANK_DEFAULT.team,...[[15,10,5],[12,8,4],[10,6,3],[8,5,3],[5,3,2]].flatMap(w=>[[.6,.25,.15],[1/3,1/3,1/3],[.3,.3,.4],[.2,.3,.5],[.1,.2,.7]].map(weights=>({enabled:true,windows:w,weights})))];
    let rankConfig=rankCandidates[0],rankBest=Infinity;
-   if(trainingFixtures.length>=100){for(const rc of rankCandidates){let loss=0,n=0;for(const x of trainingFixtures){if(++n%12===0){testCheckpoint();await new Promise(r=>setTimeout(r,0));}try{const p=calculatePrediction(x.m,x.past,{...model,rankConfig:rc});loss+=['H','D','A'].reduce((v,k)=>v+(p.probs[k]-(x.actual===k?1:0))**2,0);}catch(e){n--;console.warn('Rank replay failed',league,e);}}if(n>=100&&loss/n<rankBest){rankBest=loss/n;rankConfig=rc;}}}
+   if(trainingFixtures.length>=100){for(const rc of rankCandidates){let loss=0,n=0;for(const x of trainingFixtures){if((++n,yieldDue())){testCheckpoint();await new Promise(r=>setTimeout(r,0));}try{const p=calculatePrediction(x.m,x.past,{...model,rankConfig:rc});loss+=['H','D','A'].reduce((v,k)=>v+(p.probs[k]-(x.actual===k?1:0))**2,0);}catch(e){n--;console.warn('Rank replay failed',league,e);}}if(n>=100&&loss/n<rankBest){rankBest=loss/n;rankConfig=rc;}}}
    const candidates=[];
    for(const candidate of fpWeightCandidates){
     const training=[];
     const candidateModel={...model,rankConfig,weights:candidate.weights,windows:candidate.windows};
     let fpCandidateYield=0;
     for(const x of trainingFixtures){
-     if(++fpCandidateYield%12===0){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
+     if((++fpCandidateYield,yieldDue())){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
      try{const p=calculatePrediction(x.m,x.past,candidateModel);training.push({actual:x.actual,probs:p.probs});}
      catch(_){fpAdaptiveFailures++}
     }
@@ -2627,7 +2625,7 @@ async function fpSequentialSwitchAudit(matches){
    const candidateModel={...model,rankConfig,weights:fittedWeights,windows:best.windows};
    let fpLeagueYield=0;
    for(const x of leagueFixtures){
-    if(++fpLeagueYield%12===0){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
+    if((++fpLeagueYield,yieldDue())){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
     try{
      const p=calculatePrediction(x.m,x.past,candidateModel);
      fpAdapted.push({id:x.id,league,phase:x.phase,actual:x.actual,prediction:p.prediction,probs:p.probs,baseSelected:['H','A'].includes(p.prediction)&&p.selection===p.prediction,xgGap:Math.abs(Number(p.xgDifference??(p.homeLambda-p.awayLambda))),correct:p.prediction===x.actual});
@@ -2708,7 +2706,7 @@ async function fpSequentialSwitchAudit(matches){
    const validationRows=[];
    let fpValidationYield=0;
    for(const x of (fixturesByLeague[league]||[]).filter(x=>x.phase==='validation')){
-    if(++fpValidationYield%12===0){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
+    if((++fpValidationYield,yieldDue())){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
     try{const p=calculatePrediction(x.m,x.past,tunedModel);
      const selected=['H','A'].includes(p.prediction)&&p.selection===p.prediction;
      validationRows.push({prediction:p.prediction,actual:x.actual,selected,correct:selected&&p.prediction===x.actual});
@@ -2739,7 +2737,7 @@ async function fpSequentialSwitchAudit(matches){
    const rows=[];let count=0; oppositionRows[league]={}; for(const w of [.1,.2,.3,.4])oppositionRows[league][w]=[];
    for(const x of fixturesByLeague[league]||[]){
     if(x.phase==='training')continue;
-    if(++count%12===0){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
+    if((++count,yieldDue())){testCheckpoint();await new Promise(r=>setTimeout(r,0));}
     for(const w of [.1,.2,.3,.4])try{const p=calculatePrediction(x.m,x.past,{...finalModel,goalBalance:null,oppositionWeight:w});const selected=fpStandardPass(p,.3);const row={id:x.id,league,phase:x.phase,prediction:p.prediction,actual:x.actual,homeLambda:p.homeLambda,awayLambda:p.awayLambda,selected,correct:selected&&p.prediction===x.actual,balance:p.balance,confidence:p.confidence};oppositionRows[league][w].push(row);if(w===fpOppWeight(league))rows.push(row);}catch(e){fpAdaptiveFailures++;console.warn("Opposition replay failed",league,w,e);}
    }
    const v=rows.filter(r=>r.phase==='validation'),h=rows.filter(r=>r.phase==='holdout'),config=FP_FIXED_BALANCE;
@@ -2805,9 +2803,9 @@ async function doTest(){
   testCheckpoint();const ids=fpTestLeagueIds();
   if(!ids.length){$("testStatus").textContent="Historical Model Test unavailable for this competition: ESPN data could not be verified. Its manual ON/OFF setting remains available.";return;}
   fpTestDownloadController=new AbortController();
-  const result=await fetchAllLeagues(24,(i,n,name,event)=>{
+  const result=await fetchAllLeagues(36,(i,n,name,event)=>{
    fpDiag.progress={league:name,...event};
-   const done=event?.monthsDone||0,total=event?.totalMonths||ids.length*24;
+   const done=event?.monthsDone||0,total=event?.totalMonths||ids.length*36;
    const pct=total?Math.round(done/total*100):0;
    const activity=event?.state==='retry'?`Retry ${event.attempt}/2 · ${name} ${event.month}`:event?.state==='start'?`Requesting ${name} ${event.month}`:event?.state==='failed'?`Failed ${name} ${event.month}: ${event.error}`:`${done}/${total} months · ${i}/${n} leagues`;
    fpStageUpdate(0,pct,`${done}/${total} months · ${event?.failedCount||0} failed · ${activity}`,'Running');
