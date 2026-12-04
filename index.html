@@ -875,7 +875,7 @@ button.added{background:#31bd8b!important;border:2px solid #9affd8!important;col
 <section id="test" hidden>
  <h2>Prediction Test</h2><div id="fpOverallConfigured" class="fp-simple-league" aria-live="polite">Run Model Test for current accuracy.</div>
  
- <span class="fp-test-scope">Test scope: <strong>All registered leagues</strong></span><select id="fpTestLeague" hidden aria-hidden="true"><option value="all">All leagues</option></select> <button class="btn" id="runTest">Run historical model test</button> <button class="btn secondary" id="cancelTest" style="display:none">Cancel test</button><div class="panel" id="fpTestUnifiedResults"><h3>Prediction accuracy</h3><div id="fpUnifiedTestDashboard" class="fp-dashboard" aria-live="polite"><div class="panel muted">Run Model Test to view results.</div></div><div id="fpSequentialAudit" class="panel">Run the historical test to review league and MM2 accuracy and manually set ON/OFF.</div><details class="fp-advanced"><summary>Detailed validation</summary><div id="fpAdaptiveResults">Run the test to view results.</div><div class="panel" style="margin:10px 0"><strong>Restore previous Model Test JSON</strong><p class="muted smalltext">Import a completed report without rerunning history. This restores accuracy results only — never BET ON/OFF or MM2 controls.</p><input type="file" id="fpImportModelJson" accept=".json,.txt,application/json,text/plain"/><p id="fpRestoreStatus" class="muted smalltext">Prior audited results are included as a reference in this HTML.</p></div><button class="btn secondary" type="button" id="fpCopyFullReport" onclick="(async()=>{const t=document.getElementById('fpAdaptiveReport');const b=document.getElementById('fpCopyFullReport');try{await navigator.clipboard.writeText(t.value);b.textContent='Copied full JSON ✓'}catch(e){t.focus();t.select();b.textContent='Select JSON and copy manually'}})()">Copy complete JSON</button> <span class="muted smalltext" id="fpJsonExportStatus">Full report appears after test completes</span><textarea id="fpAdaptiveReport" readonly aria-label="Prediction validation JSON report" style="width:100%;min-height:100px;margin-top:10px;font-size:11px"></textarea></details><div id="fpPerfDashboard" hidden><div id="fpPerfStage"></div><div id="fpPerfBar"></div><div id="fpPerfCounts"></div><div id="fpPerfClock"></div><div id="fpPerfLog"></div></div></div><div id="outcomeCompare" hidden></div><div id="confidenceCompare" hidden></div><div id="testStatus" class="muted smalltext" style="margin:10px 0"></div><div hidden aria-hidden="true" id="xgCoveragePanel"><div id="xgCoverageSummary"></div><div id="xgCoverageTable"></div></div><details class="panel fp-advanced" hidden><summary><strong>Full optimisation results</strong></summary><div id="testResults"></div></details>
+ <details style="margin:8px 0"><summary>Technical diagnostics</summary><button type="button" class="btn secondary" id="fpCopyDiagnostic">Copy diagnostic JSON</button><textarea id="fpDiagnosticText" readonly style="width:100%;box-sizing:border-box;min-height:90px" placeholder="Diagnostic JSON appears here"></textarea><small id="fpDiagnosticStatus"></small></details><span class="fp-test-scope">Test scope: <strong>All registered leagues</strong></span><select id="fpTestLeague" hidden aria-hidden="true"><option value="all">All leagues</option></select> <button class="btn" id="runTest">Run historical model test</button> <button class="btn secondary" id="cancelTest" style="display:none">Cancel test</button><div class="panel" id="fpTestUnifiedResults"><h3>Prediction accuracy</h3><div id="fpUnifiedTestDashboard" class="fp-dashboard" aria-live="polite"><div class="panel muted">Run Model Test to view results.</div></div><div id="fpSequentialAudit" class="panel">Run the historical test to review league and MM2 accuracy and manually set ON/OFF.</div><details class="fp-advanced"><summary>Detailed validation</summary><div id="fpAdaptiveResults">Run the test to view results.</div><div class="panel" style="margin:10px 0"><strong>Restore previous Model Test JSON</strong><p class="muted smalltext">Import a completed report without rerunning history. This restores accuracy results only — never BET ON/OFF or MM2 controls.</p><input type="file" id="fpImportModelJson" accept=".json,.txt,application/json,text/plain"/><p id="fpRestoreStatus" class="muted smalltext">Prior audited results are included as a reference in this HTML.</p></div><button class="btn secondary" type="button" id="fpCopyFullReport" onclick="(async()=>{const t=document.getElementById('fpAdaptiveReport');const b=document.getElementById('fpCopyFullReport');try{await navigator.clipboard.writeText(t.value);b.textContent='Copied full JSON ✓'}catch(e){t.focus();t.select();b.textContent='Select JSON and copy manually'}})()">Copy complete JSON</button> <span class="muted smalltext" id="fpJsonExportStatus">Full report appears after test completes</span><textarea id="fpAdaptiveReport" readonly aria-label="Prediction validation JSON report" style="width:100%;min-height:100px;margin-top:10px;font-size:11px"></textarea></details><div id="fpPerfDashboard" hidden><div id="fpPerfStage"></div><div id="fpPerfBar"></div><div id="fpPerfCounts"></div><div id="fpPerfClock"></div><div id="fpPerfLog"></div></div></div><div id="outcomeCompare" hidden></div><div id="confidenceCompare" hidden></div><div id="testStatus" class="muted smalltext" style="margin:10px 0"></div><div hidden aria-hidden="true" id="xgCoveragePanel"><div id="xgCoverageSummary"></div><div id="xgCoverageTable"></div></div><details class="panel fp-advanced" hidden><summary><strong>Full optimisation results</strong></summary><div id="testResults"></div></details>
   <details class="panel fp-advanced" hidden><summary><strong>SELECT and confidence results</strong></summary><div id="integratedTest" class="panel" style="margin-top:14px">Run Model Test for outcome accuracy, SELECT precision/coverage and confidence reliability.</div>
   <div id="drawSelectionTest" class="panel" style="margin-top:14px">Run Model Test to assess whether draw selections improve precision.</div></details>
   <div id="fpLegacyDiagnostics" hidden>  <details class="panel fp-advanced"><summary><strong>Detailed diagnostics</strong></summary><h3>Confidence Analysis</h3><div class="panel"><div class="controls"><div><label>Confidence</label><select id="analysisConfidence"><option value="all">All</option></select></div><div><label>Risk</label><select id="analysisRisk"><option value="all">All</option><option>low</option><option>medium</option><option>high</option></select></div><div><label>Outcome</label><select id="analysisOutcome"><option value="all">All</option><option>H</option><option>D</option><option>A</option></select></div><div><label>Window set</label><select id="analysisWindow"><option value="all">All</option><option value="0">15/10/5</option><option value="1">10/6/3</option><option value="2">8/5/3</option></select></div><div><label>Weighting</label><select id="analysisWeight"><option value="all">All</option><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div><div><label>League</label><select id="analysisLeague"><option value="all">All</option></select></div><div><label>Look back (days)</label><select id="analysisDays"><option value="0">All</option><option value="30">30</option><option value="90">90</option><option value="365">365</option></select></div></div><button class="btn secondary" id="analysisRefresh">Refresh analysis</button><div id="analysisResults"></div></div>
@@ -1149,7 +1149,12 @@ function fpMonthCacheValid(key,month){return fpCompletedMonthCache.has(key)&&(mo
 // Live Centre intentionally bypasses Model Test's historical month cache.
 const fpLiveRejected=new Map(),fpLivePending=new Map();
 function fpScoreboardDates(value){if(!/^\d{6}$/.test(value))return value;const y=+value.slice(0,4),m=+value.slice(4);return value+'01-'+value+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0');}
-async function fpScoreboard(id,date,signal){let last;for(const host of ['site.api.espn.com','site.web.api.espn.com']){if(signal?.aborted)throw Error('Request cancelled');const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,12000);signal?.addEventListener('abort',abort,{once:true});try{const r=await fetch(`https://${host}/apis/site/v2/sports/soccer/${id}/scoreboard?dates=${fpScoreboardDates(date)}&limit=1000`,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('ESPN HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.events))throw Error('Invalid ESPN scoreboard response');return j.events.map(e=>normaliseEvent(e,id)).filter(Boolean);}catch(e){last=e;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}throw last||Error('ESPN unavailable');}
+const fpDiag={started:null,requests:[],errors:[],coverage:{},progress:{}};
+function fpDiagPush(key,value){const a=fpDiag[key];a.push(value);if(a.length>2000)a.shift();}
+function fpDiagError(stage,id,e){fpDiagPush('errors',{stage,league:id,message:String(e?.message||e),stack:String(e?.stack||'').slice(0,1500)});}
+function fpDiagnosticJSON(){return JSON.stringify({version:'diagnostic-1',browser:navigator.userAgent,...fpDiag,leagues:Object.keys(LEAGUES).map(id=>({id,name:LEAGUES[id],accuracy:fpFixtureLeagueStats[id]||null,weight:fpOppWeight(id),gap:fpGap(id),enhanced:fpEnhancedOn(id),cachedWeights:Object.keys(fpOppAuditRows[id]||{})}))},null,2);}
+async function fpScoreboard(id,date,signal){const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${id}/scoreboard?dates=${fpScoreboardDates(date)}&limit=1000`;const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,10000),started=performance.now();let status=null;if(signal?.aborted){clearTimeout(timer);throw Error('Request cancelled');}signal?.addEventListener('abort',abort,{once:true});try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});status=r.status;if(!r.ok)throw Error('ESPN HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.events))throw Error('Invalid ESPN scoreboard response');const rows=j.events.map(e=>normaliseEvent(e,id)).filter(Boolean);fpDiagPush('requests',{id,date,url,status,events:j.events.length,normalised:rows.length,finished:rows.filter(isFinished).length,ms:Math.round(performance.now()-started)});return rows;}catch(e){fpDiagPush('requests',{id,date,url,status,error:String(e.message),ms:Math.round(performance.now()-started)});throw e;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}}
+
 async function fpLiveFetchMonth(id,month){const key=id+'|'+month;if(fpLivePending.has(key))return fpLivePending.get(key);if((fpLiveRejected.get(key)?.until||0)>Date.now())throw Error(fpLiveRejected.get(key).message);const job=fpScoreboard(id,month).catch(e=>{if(/HTTP (400|404|410)/.test(e.message))fpLiveRejected.set(key,{until:Date.now()+3600000,message:e.message});throw e;}).finally(()=>fpLivePending.delete(key));fpLivePending.set(key,job);return job;}
 
 // Model Test only: persist completed historical scoreboards across HTML reloads.
@@ -1190,7 +1195,7 @@ function monthsBack(n){const out=[],now=new Date();for(let i=n-1;i>=0;i--){const
 async function fetchLeague(id,n=6,progress=()=>{},options={}){
  const adaptive=!!options.adaptiveHistory;
  const months=adaptive?monthsBack(n).reverse():monthsBack(n),all=[],failed=[];let next=0,done=0;
- let finishedCount=0;const targetFinished=360,minMonths=12;
+ let finishedCount=0;const targetFinished=360,minMonths=1;
  const signal=options.signal;
  async function getMonthWithRetry(month){
   let lastError;
@@ -1201,6 +1206,7 @@ async function fetchLeague(id,n=6,progress=()=>{},options={}){
    catch(e){
     if(signal?.aborted)throw Error("Test cancelled by user.");
     lastError=e;
+    if(/HTTP (400|401|403|404|410|429)/.test(String(e.message))){progress({league:id,month,state:'failed',error:String(e.message)});throw e;}
     progress({league:id,month,attempt:attempt+1,state:attempt<1?'retry':'failed',error:String(e?.message||e)});
 
     if(attempt<1)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
@@ -1247,7 +1253,7 @@ async function fetchAllLeagues(n=6,progress=()=>{},requestedIds=null,options={})
    }finally{completed++;emit({league:id,state:'leagueDone'})}
   }
  }
- await Promise.all(Array.from({length:Math.min(/iPhone|iPad|iPod/i.test(navigator.userAgent)?1:2,ids.length)},()=>worker()));
+ await Promise.all(Array.from({length:Math.min(4,ids.length)},()=>worker()));
  const unique=new Map();for(const match of all)unique.set(eventId(match),match);
  return{matches:[...unique.values()].sort((a,b)=>new Date(a.date)-new Date(b.date)),errors,failedMonths,monthsDone,totalMonths};
 }
@@ -2537,7 +2543,7 @@ async function fpSequentialSwitchAudit(matches){
   for(const x of fixtures){if(phase&&x.phase!==phase)continue;
    try{const cached=fpModelTestPredictionCache?.get(x.m);const p=(fpModelTestBaselineSwitches===JSON.stringify(fpSwitches)&&cached?.historyLength===x.past.length)?cached.prediction:calculatePrediction(x.m,x.past,model),selected=['H','A'].includes(p.prediction)&&p.selection===p.prediction;
     result.push({id:x.id,league:x.league,phase:x.phase,actual:x.actual,prediction:p.prediction,selected,correct:selected&&p.prediction===x.actual,confidence:p.confidence,mm2TimelineCoverage:(p.mm2?.coverage?.homeTimeline||0)+(p.mm2?.coverage?.awayTimeline||0),mm2Evidence:(p.mm2?.evidence||[]).map(e=>({key:e.key,delta:e.delta,count:e.count})),goalEvents:[]});
-   }catch(e){failures++;console.warn("Historical replay failed",x.league,x.id,e);}
+   }catch(e){failures++;fpDiagError("replay",x.league,e);console.warn("Historical replay failed",x.league,x.id,e);}
    if(++i%120===0){testCheckpoint();fpStageUpdate(4,Math.min(35,Math.round(i/Math.max(1,fixtures.length)*35)),`Replaying historical SELECT predictions · ${i} processed`,"Running");await new Promise(r=>setTimeout(r,0));}
   }return result;
  }
@@ -2802,20 +2808,21 @@ async function fpSequentialSwitchAudit(matches){
 
 async function doTest(){
  if(state.loading)return;
- fpStagesReset();fpPerfStart();testCancelRequested=false;
+ fpDiag.started=new Date().toISOString();fpDiag.requests=[];fpDiag.errors=[];fpDiag.coverage={};fpDiag.progress={};fpStagesReset();fpPerfStart();testCancelRequested=false;
  $("cancelTest").style.display="inline-block";state.loading=true;$("runTest").disabled=true;
  const started=performance.now();let downloadMs=0,analysisMs=0;
  fpModelTestPredictionCache=new WeakMap();fpModelTestBaselineSwitches=JSON.stringify(fpSwitches);
  try{
-  fpPerfUpdate("Loading historical fixtures",3,"Fetching recent history until 360 finished fixtures per league (minimum 12 months)",true);
+  fpPerfUpdate("Loading historical fixtures",3,"Fetching recent history until 360 finished fixtures per league (adaptive history)",true);
   testCheckpoint();const ids=fpTestLeagueIds();
   if(!ids.length){$("testStatus").textContent="Historical Model Test unavailable for this competition: ESPN data could not be verified. Its manual ON/OFF setting remains available.";return;}
   fpTestDownloadController=new AbortController();
   const result=await fetchAllLeagues(24,(i,n,name,event)=>{
+   fpDiag.progress={league:name,...event};
    const done=event?.monthsDone||0,total=event?.totalMonths||ids.length*24;
    const pct=total?Math.round(done/total*100):0;
    const activity=event?.state==='retry'?`Retry ${event.attempt}/2 · ${name} ${event.month}`:event?.state==='start'?`Requesting ${name} ${event.month}`:event?.state==='failed'?`Failed ${name} ${event.month}: ${event.error}`:`${done}/${total} months · ${i}/${n} leagues`;
-   fpStageUpdate(0,pct,`${done}/${total} months · ${event?.failedCount||0} failed · ${activity}`,event?.state==='retry'?'Retrying':'Running');
+   fpStageUpdate(0,pct,`${done}/${total} months · ${event?.failedCount||0} failed · ${activity}`,'Running');
    fpPerfUpdate("Fetching historical fixtures",5+Math.round(pct*.30),activity,event?.state==='failed');
    $("testStatus").textContent=`Loading ${done}/${total} months (${i}/${n} leagues). ${event?.failedCount||0} failed. ${activity}`;
   },ids,{signal:fpTestDownloadController.signal,adaptiveHistory:true});
@@ -2844,7 +2851,7 @@ async function doTest(){
   fpPartStart=performance.now();
   const fpSequential=await fpSequentialSwitchAudit(result.matches);
   const fpCoverage=Object.fromEntries(ids.map(id=>[id,{finishedHistory:result.matches.filter(m=>m.leagueId===id&&isFinished(m)).length,holdoutPredictions:fpSequential.effectiveRows.holdoutRows.filter(r=>r.league===id).length,holdoutSelectBets:fpGapRows(fpSequential.effectiveRows.holdoutRows.filter(r=>r.league===id),fpGap(id),fpEnhancedOn(id)).filter(r=>r.selected).length,status:fpSequential.effectiveRows.holdoutRows.some(r=>r.league===id)?'tested':result.matches.some(m=>m.leagueId===id&&isFinished(m))?'insufficient_chronological_holdout':'no_finished_history'}]));
-  fpSequential.allLeagueCoverage=fpCoverage;
+  fpSequential.allLeagueCoverage=fpCoverage;fpDiag.coverage=fpCoverage;
   const fpCoverageIssues=Object.entries(fpCoverage).filter(([,v])=>v.status!=='tested');
   if(fpCoverageIssues.length)fpPerfUpdate('Historical coverage warning',95,fpCoverageIssues.map(([id,v])=>`${LEAGUES[id]}: ${v.status}`).join('; '),true);
   fpAnalysisParts.sequentialAuditSeconds=+((performance.now()-fpPartStart)/1000).toFixed(2);
@@ -2865,7 +2872,7 @@ async function doTest(){
   $("testStatus").textContent=`Completed · ${report.summary.leagues} leagues · ${fpSequential.holdout.final.bets} holdout selections (leagues ON) · ${secs}s total (download ${(downloadMs/1000).toFixed(1)}s, analysis ${(analysisMs/1000).toFixed(1)}s).${result.errors.length?' Unavailable: '+result.errors.join(', '):''}${result.failedMonths.length?' WARNING: '+result.failedMonths.length+' monthly downloads failed; historical accuracy may be incomplete. See report JSON for missing months.':''}`;
   fpPerfUpdate("Complete",100,`${report.summary.leagues} leagues · ${secs}s`,true);
   setBusy("Test complete",100);await new Promise(r=>setTimeout(r,180));hideBusy();
- }catch(e){hideBusy();$("testStatus").innerHTML=`<span class="error">Test failed: ${esc(e.message)}</span>`;fpPerfUpdate("Test interrupted",90,String(e.message),true)}
+ }catch(e){fpDiagError("model-test",null,e);hideBusy();$("testStatus").innerHTML=`<span class="error">Test failed: ${esc(e.message)}</span>`;fpPerfUpdate("Test interrupted",90,String(e.message),true)}
  finally{fpModelTestPredictionCache=null;fpModelTestBaselineSwitches=null;fpTestDownloadController=null;fpPerfEnd();const progress=document.getElementById('fpTestProgressRows');if(progress)progress.style.display='none';$("busy").classList.remove("fp-test-busy");state.loading=false;$("runTest").disabled=false;$("cancelTest").style.display="none"}
 }
 
@@ -2905,7 +2912,7 @@ async function fpHybridBacktest(matches){
    const m=rows[j],kick=kickoffs[j];while(cursor<rows.length&&kickoffs[cursor]<kick)past.push(rows[cursor++]);
    try{const model={...MODELS[state.activeIndex],windows:WINDOW_SETS[state.activeWindow]};const b=calculatePrediction(m,past,model);if(fpModelTestPredictionCache)fpModelTestPredictionCache.set(m,{prediction:b,historyLength:past.length});if(j>=cut){const actual=getOutcome(m.homeScore,m.awayScore);const eligible=['H','A'].includes(b.prediction)&&b.selection===b.prediction;fpSwitchRows.push({league:id,fixture:eventId(m),actual,baseline:b.prediction,eligible,baseCorrect:eligible&&b.prediction===actual,holdout:true});}
     if(['H','A'].includes(b.prediction)&&b.selection===b.prediction){const actual=getOutcome(m.homeScore,m.awayScore);observations.push({train:j<cut,actual,win:actual===b.prediction,draw:actual==='D',loss:actual!==b.prediction&&actual!=='D',confidence:Number(b.confidence)||null});}
-   }catch(e){console.warn('Model 2 historical fixture skipped',id,e)}
+   }catch(e){fpDiagError('baseline',id,e);console.warn('Model 2 historical fixture skipped',id,e)}
    processedFixtures++;
    if(j%50===0||j===rows.length-1){
     fpStageUpdate(2,Math.min(99,Math.round(processedFixtures/totalFixtures*100)),`${processedFixtures}/${totalFixtures} fixtures analysed`,"Running");
@@ -4085,6 +4092,9 @@ setInterval(()=>{if(!document.getElementById("live").hidden){fetchLive();if(stat
 window.addEventListener('load',()=>setTimeout(fpInitThreeModelUI,50));
 
 
+
+ document.getElementById('fpCopyDiagnostic').addEventListener('click',async()=>{const t=document.getElementById('fpDiagnosticText'),status=document.getElementById('fpDiagnosticStatus');t.value=fpDiagnosticJSON();try{await navigator.clipboard.writeText(t.value);status.textContent='Copied';}catch(e){t.focus();t.select();try{status.textContent=document.execCommand('copy')?'Copied':'Select and copy the JSON manually';}catch(_){status.textContent='Select and copy the JSON manually';}}});
+ window.addEventListener('error',e=>fpDiagError('runtime',null,e.error||e.message));window.addEventListener('unhandledrejection',e=>fpDiagError('promise',null,e.reason));
 </script>
 </body>
 </html>
