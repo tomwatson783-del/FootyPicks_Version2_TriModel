@@ -3177,17 +3177,27 @@ function fpLiveLeagueIds(){
  return selected&&selected!=="all"&&Object.prototype.hasOwnProperty.call(LEAGUES,selected)
   ?[selected]:Object.keys(LEAGUES);
 }
-function fpLiveDateKeys(now){return [-1,0,1].map(offset=>new Date(now.getTime()+offset*86400000).toISOString().slice(0,10).replace(/-/g,''));}
+const fpLiveRetainedKey='fp_live_retained_v1';
+function fpLiveDateKeys(now){return [-1,0].map(offset=>new Date(now.getTime()+offset*86400000).toISOString().slice(0,10).replace(/-/g,''));}
+function fpLiveTerminal(m){return m.state==='post'||/cancelled|canceled|abandoned|postponed/i.test(m.statusName||'');}
+async function fpLiveRequest(id,kind,value){
+ const path=kind==='summary'?'summary?event='+encodeURIComponent(value):'scoreboard?limit=100'+(value?'&dates='+value:'');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+ try{const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/'+id+'/'+path,{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error('ESPN HTTP '+r.status);return await r.json()}finally{clearTimeout(timer)}
+}
 async function fpLiveAcrossMidnight(id,now){
- const rows=new Map(),errors=[];let successful=0;
- // Query individual calendar days, not an ESPN range that may be rejected or truncated.
- for(const date of fpLiveDateKeys(now)){
-  try{const matches=await fpLiveFetchMonth(id,date);successful++;
-   for(const m of matches){const key=eventId(m),old=rows.get(key);if(!old||isFinished(m)||(!isFinished(old)&&(isLive(m)||!isLive(old))))rows.set(key,m);}
-  }catch(e){errors.push(e);}
- }
- if(!successful)throw errors[0]||Error('No scoreboard response');
- return [...rows.values()];
+ const rows=new Map();let successful=0;const errors=[];
+ for(const date of [null,...fpLiveDateKeys(now)]){try{const j=await fpLiveRequest(id,'scoreboard',date);if(!Array.isArray(j.events))throw Error('Invalid scoreboard');successful++;for(const e of j.events){const m=normaliseEvent(e,id);if(!m)continue;const key=eventId(m),old=rows.get(key);if(!old||fpLiveTerminal(m)||(!fpLiveTerminal(old)&&(isLive(m)||!isLive(old))))rows.set(key,m)}}catch(e){errors.push(e)}}
+ if(!successful)throw errors[0]||Error('No scoreboard response');return [...rows.values()];
+}
+function fpLiveMerge(rows,retained){const map=new Map(retained.filter(m=>isLive(m)&&!fpLiveTerminal(m)).map(m=>[eventId(m),m]));for(const m of rows){const key=eventId(m);if(fpLiveTerminal(m)||isLive(m)||!map.has(key))map.set(key,m)}return map;}
+async function fpLiveRecover(rows){
+ const retained=[...(readStore(fpLiveRetainedKey,[])||[]),...state.liveMatches];const map=fpLiveMerge(rows,retained),seen=new Set(rows.filter(m=>isLive(m)||fpLiveTerminal(m)).map(eventId));
+ const candidates=new Map(retained.map(m=>[eventId(m),m]));
+ for(const b of fpActual.filter(b=>b.status==='pending'))for(const l of b.legs.filter(l=>!l.result)){if(!l.leagueId||!l.id||!(Date.parse(l.date)<=Date.now()))continue;const id=String(l.id).replace(l.leagueId+'_','');const m={...l,id};if(!candidates.has(eventId(m)))candidates.set(eventId(m),m)}
+ const jobs=[...candidates].filter(([key,m])=>!seen.has(key)&&m.leagueId);let i=0;
+ await Promise.all(Array.from({length:Math.min(4,jobs.length)},async()=>{while(i<jobs.length){const [key,m]=jobs[i++];try{const j=await fpLiveRequest(m.leagueId,'summary',String(m.id).replace(m.leagueId+'_',''));const c=j.header?.competitions?.[0];if(!c?.status?.type?.state)throw Error('Missing match status');const fresh=normaliseEvent({id:m.id,date:c.date||m.date,status:c.status,competitions:[c]},m.leagueId);if(!fresh)throw Error('Missing match data');if(isLive(fresh)||fpLiveTerminal(fresh))map.set(key,fresh)}catch(e){console.warn('Retained match refresh unavailable',key,e)}}}));
+ const result=[...map.values()];store(fpLiveRetainedKey,result.filter(m=>isLive(m)&&!fpLiveTerminal(m)));return result;
 }
 async function fetchLive(){
  if(state.liveLoading)return;state.liveLoading=true;$("liveRefresh").disabled=true;$("liveStatus").textContent="Updating…";
@@ -3206,11 +3216,11 @@ async function fetchLive(){
   results.forEach(x=>all.push(...x));
   state.liveFeedCoverage={requested:ids.length,failed:failures,received:ids.length-failures.length};
   const unique=new Map();all.forEach(m=>unique.set(eventId(m),m));
-  const scoreboardEvents=[...unique.values()];
-  state.liveMatches=scoreboardEvents.filter(isLive).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const scoreboardEvents=await fpLiveRecover([...unique.values()]);
+  state.liveMatches=scoreboardEvents.filter(m=>isLive(m)&&!fpLiveTerminal(m)).sort((a,b)=>new Date(a.date)-new Date(b.date));
   attachLivePredictions(state.liveMatches);
   state.liveLastUpdated=new Date();
-  $("liveStatus").textContent=state.liveMatches.length?`${state.liveMatches.length} LIVE MATCH${state.liveMatches.length===1?"":"ES"}`:failures.length===ids.length?"LIVE DATA UNAVAILABLE":"NO LIVE MATCHES";
+  $("liveStatus").textContent=state.liveMatches.length?`${state.liveMatches.length} LIVE MATCH${state.liveMatches.length===1?"":"ES"}`:failures.length?"LIVE DATA INCOMPLETE":"NO LIVE MATCHES";
   renderLive(); // Show matches before optional per-match stats finish.
   const stats={};
   let statIndex=0;
@@ -3225,7 +3235,7 @@ async function fetchLive(){
 
    }
   }));
-  const missingStats=state.liveMatches.filter(m=>{const v=stats[eventId(m)];return !Object.keys(v?.home||{}).length||!Object.keys(v?.away||{}).length}).length;state.liveStats=stats;for(const m of state.liveMatches){fpPressureCapture(m,stats[eventId(m)]);fpRiskCapture(m,stats[eventId(m)]);}fpReconcileFinals(scoreboardEvents);updateLiveHistory(scoreboardEvents.filter(isFinished),state.liveMatches);state.liveLastUpdated=new Date();$("liveStatus").textContent=state.liveMatches.length?`${state.liveMatches.length} LIVE MATCH${state.liveMatches.length===1?"":"ES"}`:failures.length===ids.length?"LIVE DATA UNAVAILABLE":"NO LIVE MATCHES";
+  const missingStats=state.liveMatches.filter(m=>{const v=stats[eventId(m)];return !Object.keys(v?.home||{}).length||!Object.keys(v?.away||{}).length}).length;state.liveStats=stats;for(const m of state.liveMatches){fpPressureCapture(m,stats[eventId(m)]);fpRiskCapture(m,stats[eventId(m)]);}fpReconcileFinals(scoreboardEvents);updateLiveHistory(scoreboardEvents.filter(isFinished),state.liveMatches);state.liveLastUpdated=new Date();$("liveStatus").textContent=state.liveMatches.length?`${state.liveMatches.length} LIVE MATCH${state.liveMatches.length===1?"":"ES"}`:failures.length?"LIVE DATA INCOMPLETE":"NO LIVE MATCHES";
   $("liveUpdated").textContent="Updated "+state.liveLastUpdated.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})+(failures.length?` · ${failures.length} league feed${failures.length===1?"":"s"} unavailable`:"")+(missingStats?` · ${missingStats} matches without full in-play stats`:"");
  }catch(e){console.error("Live Centre refresh failed",e);$("liveStatus").textContent="Feed unavailable";$("liveUpdated").textContent="Could not refresh the live feed: "+String(e?.message||e)}
  finally{state.liveLoading=false;$("liveRefresh").disabled=false;renderLive();fpMM2RestorePanels(document.getElementById("live"))}
@@ -3638,7 +3648,7 @@ function renderLive(){
  const stormMatches=matches.map(m=>({m,signal:goalStormSignal(state.liveStats[eventId(m)])})).filter(x=>x.signal);
  const stormSummary=$("goalStormSummary");
  if(stormSummary)stormSummary.innerHTML=stormMatches.length?`<div class="goal-storm-panel"><div class="row between wrap"><h3 style="margin:0">⚡ Goal Storm Watch</h3><span class="tag">${stormMatches.length} high-activity ${stormMatches.length===1?"match":"matches"}</span></div><p class="muted smalltext" style="margin:5px 0 9px">Based on combined shots, shots on target and/or xG reported by the live feed. A storm signal means attacking activity is high; it does not predict a goal with certainty.</p>${stormMatches.slice(0,3).map(x=>`<div class="row between wrap ${FP_WOMENS_LEAGUES.has(x.m.leagueId)?'fp-womens-alert-row':''}" style="padding:7px 0;border-top:1px solid #9a612a"><strong>${esc(x.m.home)} ${validScore(x.m)?`${x.m.homeScore}–${x.m.awayScore}`:"vs"} ${esc(x.m.away)}</strong><span class="muted smalltext">${esc(x.signal.evidence.join(" · "))}</span></div>`).join("")}</div>`:"";
- if(!all.length){$("liveList").innerHTML=`<div class="empty">No live matches were returned by the feed right now. Refresh later to check again. The live feed may not cover every competition or update instantly.</div>`;return;}
+ if(!all.length){$("liveList").innerHTML=`<div class="empty">${state.liveFeedCoverage?.failed?.length?"Live feed incomplete — unable to confirm whether matches are live.":"No live matches were returned by the feed right now."}</div>`;return;}
  matches.sort((x,y)=>new Date(x.date)-new Date(y.date));
  if(!matches.length){$("liveList").innerHTML=`<div class="empty">No live matches match this filter right now.</div>`;return;}
  if(league==="all"){
