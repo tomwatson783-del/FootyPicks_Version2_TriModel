@@ -3177,17 +3177,27 @@ function fpLiveLeagueIds(){
  return selected&&selected!=="all"&&Object.prototype.hasOwnProperty.call(LEAGUES,selected)
   ?[selected]:Object.keys(LEAGUES);
 }
+function fpLiveDateKeys(now){return [-1,0,1].map(offset=>new Date(now.getTime()+offset*86400000).toISOString().slice(0,10).replace(/-/g,''));}
+async function fpLiveAcrossMidnight(id,now){
+ const rows=new Map(),errors=[];let successful=0;
+ // Query individual calendar days, not an ESPN range that may be rejected or truncated.
+ for(const date of fpLiveDateKeys(now)){
+  try{const matches=await fpLiveFetchMonth(id,date);successful++;
+   for(const m of matches){const key=eventId(m),old=rows.get(key);if(!old||isFinished(m)||(!isFinished(old)&&(isLive(m)||!isLive(old))))rows.set(key,m);}
+  }catch(e){errors.push(e);}
+ }
+ if(!successful)throw errors[0]||Error('No scoreboard response');
+ return [...rows.values()];
+}
 async function fetchLive(){
  if(state.liveLoading)return;state.liveLoading=true;$("liveRefresh").disabled=true;$("liveStatus").textContent="Updating…";
  try{
   const ids=fpLiveLeagueIds(),all=[];
   const failures=[];
-  const results=new Array(ids.length);let nextLeague=0;
+  const results=new Array(ids.length);let nextLeague=0;const refreshNow=new Date();
   async function liveWorker(){while(nextLeague<ids.length){
-   const pos=nextLeague++,id=ids[pos],now=new Date();
-   const month=`${now.getUTCFullYear()}${String(now.getUTCMonth()+1).padStart(2,"0")}`;
-   try{const date=[-1,1].map(offset=>new Date(now.getTime()+offset*86400000).toISOString().slice(0,10).replace(/-/g,'')).join('-');
-    results[pos]=await fpLiveFetchMonth(id,date);}catch(e){
+   const pos=nextLeague++,id=ids[pos];
+   try{results[pos]=await fpLiveAcrossMidnight(id,refreshNow);}catch(e){
     failures.push(`${LEAGUES[id]||id}: ${String(e?.message||e)}`);
     console.warn("Live Centre league feed unavailable",id,e);results[pos]=[];
    }
