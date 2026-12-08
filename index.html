@@ -3186,7 +3186,7 @@ async function fetchLive(){
   async function liveWorker(){while(nextLeague<ids.length){
    const pos=nextLeague++,id=ids[pos],now=new Date();
    const month=`${now.getUTCFullYear()}${String(now.getUTCMonth()+1).padStart(2,"0")}`;
-   try{const date=now.toISOString().slice(0,10).replace(/-/g,'');
+   try{const date=[-1,1].map(offset=>new Date(now.getTime()+offset*86400000).toISOString().slice(0,10).replace(/-/g,'')).join('-');
     results[pos]=await fpLiveFetchMonth(id,date);}catch(e){
     failures.push(`${LEAGUES[id]||id}: ${String(e?.message||e)}`);
     console.warn("Live Centre league feed unavailable",id,e);results[pos]=[];
@@ -4255,7 +4255,7 @@ function fpMonOpenBet(i){fpMonReturn={k:'pay',max:fpMonState.pay.max,y:scrollY};
 function fpMonBack(){const r=fpMonReturn;if(!r)return;fpMonReturn=null;if(r.k==='op')$('fpLiveFocus').hidden=true;document.querySelectorAll('.fpMonBack').forEach(e=>e.remove());fpMonState[r.k].max=r.max;fpMonRender(r.k);window.scrollTo(0,r.y)}
 window.addEventListener('resize',()=>{if(fpMonState.op.open)fpMonRender('op')});
 function fpMonInit(){for(const [k,anchor] of [['op','recentGoals'],['pay','fpActualList']]){if(!$('fpMon'+k)&&$(anchor)){const el=document.createElement('section');el.id='fpMon'+k;el.className='fpMonitor';$(anchor).before(el);fpMonRender(k)}}}
-const fpMonLiveBase=renderLive;renderLive=function(){try{fpMonLiveBase()}finally{fpActualSettle();fpMonInit();fpMonRender('pay');fpMonRender('op')}};const fpMonActualBase=fpActualRender;fpActualRender=function(){fpMonActualBase();fpMonInit();fpMonRender('pay')};
+const fpMonLiveBase=renderLive;renderLive=function(){fpMonLiveBase();try{fpMonInit();fpMonRender('op')}catch(e){console.error('Opportunity monitor',e)}try{fpActualSettle();fpMonRender('pay')}catch(e){console.error('Payout monitor',e)}};const fpMonActualBase=fpActualRender;fpActualRender=function(){fpMonActualBase();fpMonInit();fpMonRender('pay')};
 window.addEventListener('load',fpMonInit);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(state.liveMatches.length||fpActual.some(b=>b.status==='pending')))fetchLive()});
 
 function fpUKKick(d){return Number.isFinite(Date.parse(d))?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(d)):'—'}
