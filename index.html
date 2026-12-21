@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10131d">
-<title>Footy Picks 10.0 · · Consolidated</title>
+<title>Footy Picks 10.0 · Live watch R3</title>
 <style>
 :root{
  color-scheme:dark;
@@ -885,7 +885,7 @@ section .fpNewCard{display:flex;flex-direction:column;gap:12px}section .fpNewCar
   <div class="live-header-line"><h2>Live Centre</h2><button id="liveRefresh" type="button" class="btn secondary small">Refresh live data</button></div>
   <div class="live-feed-line"><span class="live-count"><span class="live-pulse"></span><span id="liveStatus">Connecting…</span></span><span id="liveUpdated">Waiting for data…</span></div>
  </div>
- <div id="myLiveBets" class="panel"><div class="fp-watch-title"><strong>My live bets</strong><span>0 fixtures</span></div><div class="fp-watch-empty">Waiting for live scores…</div></div>
+ <div id="fpLiveBetWatch" class="panel" data-build="live-watch-r3"><div class="fp-watch-title"><strong>My live bets</strong><span id="fpLiveBetWatchCount">0 fixtures</span></div><div id="fpLiveBetWatchBody"><div class="fp-watch-empty">Waiting for live scores…</div></div></div>
  <div id="recentGoals" aria-live="polite"></div>
  <div id="recentRedCards" aria-live="polite"></div>
  <div class="controls" style="margin:10px 0">
@@ -1222,7 +1222,7 @@ function fpScoreboardDates(value){return value;}
 const fpDiag={started:null,requests:[],errors:[],coverage:{},progress:{}};
 function fpDiagPush(key,value){const a=fpDiag[key];a.push(value);if(a.length>2000)a.shift();}
 function fpDiagError(stage,id,e){fpDiagPush('errors',{stage,league:id,message:String(e?.message||e),stack:String(e?.stack||'').slice(0,1500)});}
-function fpDiagnosticJSON(){return JSON.stringify({version:'diagnostic-5-form7both',browser:navigator.userAgent,...fpDiag,leagues:Object.keys(LEAGUES).map(id=>({id,name:LEAGUES[id],accuracy:fpFixtureLeagueStats[id]||null,weight:fpOppWeight(id),gap:fpGap(id),enhanced:fpEnhancedOn(id),cachedWeights:Object.keys(fpOppAuditRows[id]||{})}))},null,2);}
+function fpDiagnosticJSON(){return JSON.stringify({version:'diagnostic-5-form7both',liveWatch:window.fpWatchDiagnostic?.()||null,browser:navigator.userAgent,...fpDiag,leagues:Object.keys(LEAGUES).map(id=>({id,name:LEAGUES[id],accuracy:fpFixtureLeagueStats[id]||null,weight:fpOppWeight(id),gap:fpGap(id),enhanced:fpEnhancedOn(id),cachedWeights:Object.keys(fpOppAuditRows[id]||{})}))},null,2);}
 const fpEndpointRejected=new Map();
 const fpNetworkQueue=[];let fpNetworkActive=0;function fpNetworkPump(){while(fpNetworkActive<6&&fpNetworkQueue.length){const job=fpNetworkQueue.shift();if(job.signal?.aborted){job.reject(Error("Request cancelled"));continue}fpNetworkActive++;job.run().then(job.resolve,job.reject).finally(()=>{fpNetworkActive--;fpNetworkPump()})}}
 function fpScoreboard(id,date,signal){return new Promise((resolve,reject)=>{fpNetworkQueue.push({signal,resolve,reject,run:()=>fpScoreboardRaw(id,date,signal)});fpNetworkPump()})}
@@ -4466,9 +4466,36 @@ function fpSettlingList(allRows){const rows=allRows.filter(r=>r.now).map(r=>({..
 
 
 function fpWeightedPressure(m){return fpNextGoalPressure(m,state.liveStats[eventId(m)])?.share??null;}
-function fpLiveMonitorLists(allRows){const fixtures=new Map(),bets=[];for(const r of allRows){const b=fpActual[r.i],legs=[];for(const [j,l] of b.legs.entries()){if(['won','void','lost'].includes(l.result))continue;const m=fpMonLiveMatch(l);if(!m)continue;const p=fpLiveLegProbability(l,m),minute=getElapsedLiveMinute(m),winning=validScore(m)?(/^G[HAM][1-4]$|^GB$/.test(l.outcome)?fpGoalWon(l.outcome,m.homeScore,m.awayScore):fpOutcomeSupported(l.outcome,getOutcome(m.homeScore,m.awayScore))):null;const x={i:r.i,j,p,minute,winning,name:fpAccName(l),score:validScore(m)?m.homeScore+'–'+m.awayScore:'—'};legs.push(x);fixtures.set(eventId(m)+'|'+l.outcome,x);}if(!r.now&&legs.length){const losing=legs.filter(x=>x.winning===false),rel=losing.length?losing:legs;const minute=legs.every(x=>x.winning!==null)&&rel.every(x=>Number.isFinite(x.minute))?(losing.length?Math.max(...rel.map(x=>x.minute)):Math.min(...rel.map(x=>x.minute))):null;bets.push({...r,minute,p:legs.every(x=>Number.isFinite(x.p))?legs.reduce((a,x)=>a+x.p,0)/legs.length:null});}}
+// Single source for the Bet Tracker's Live Fixture Breakdown and the Live Centre watchlist.
+// No dependency on the visibility, league filter, or expansion state of either panel.
+function fpCollectLiveFixtureRows(allRows=null,matches=state.liveMatches){
+ const fixtures=new Map(),byBet=new Map();
+ const source=allRows??fpActual.map((b,i)=>b.status==='pending'?{i}:null).filter(Boolean);
+ for(const r of source){
+  const b=fpActual[r.i];if(!b||b.status!=='pending'||!Array.isArray(b.legs))continue;
+  const legs=[];
+  for(const [j,l] of b.legs.entries()){
+   if(!l||['won','void','lost'].includes(l.result))continue;
+   const m=fpMonLiveMatch(l,matches);if(!m)continue;
+   const id=eventId(m),key=id+'|'+l.outcome,score=validScore(m)?m.homeScore+'–'+m.awayScore:'—';
+   let p=null,minute=null,name=l.outcome||'Selection';
+   try{const v=fpLiveLegProbability(l,m);if(Number.isFinite(v)&&v>=0&&v<=1)p=v;}catch(e){console.warn('Live fixture probability unavailable',id,e);}
+   try{minute=getElapsedLiveMinute(m);}catch(_){}
+   try{name=fpAccName(l);}catch(_){}
+   const winning=validScore(m)?(/^G[HAM][1-4]$|^GB$/.test(l.outcome)?fpGoalWon(l.outcome,m.homeScore,m.awayScore):fpOutcomeSupported(l.outcome,getOutcome(m.homeScore,m.awayScore))):null;
+   const row={i:r.i,j,id,key,m,l,p,minute,winning,name,score,count:(fixtures.get(key)?.count||0)+1};
+   legs.push(row);fixtures.set(key,row);
+  }
+  byBet.set(r.i,legs);
+ }
+ // Same order as the existing tracker: lowest current probability first, missing last.
+ return {fixtures:[...fixtures.values()].sort((a,b)=>(a.p??2)-(b.p??2)),byBet};
+}
+function fpLiveMonitorLists(allRows){
+ const {fixtures:fs,byBet}=fpCollectLiveFixtureRows(allRows),bets=[];
+ for(const r of allRows){const legs=byBet.get(r.i)||[];if(!r.now&&legs.length){const losing=legs.filter(x=>x.winning===false),rel=losing.length?losing:legs;const minute=legs.every(x=>x.winning!==null)&&rel.every(x=>Number.isFinite(x.minute))?(losing.length?Math.max(...rel.map(x=>x.minute)):Math.min(...rel.map(x=>x.minute))):null;bets.push({...r,minute,p:legs.every(x=>Number.isFinite(x.p))?legs.reduce((a,x)=>a+x.p,0)/legs.length:null});}}
  const time=m=>!Number.isFinite(m)?'—':m>92?'Injury time':Math.max(0,Math.ceil(92-m))+' min',conf=p=>`<span style="color:${p==null?'#aab1c4':fpLCColor(p*100)}">${p==null?'—':Math.round(p*100)+'%'}</span>`,head=(title,labels,rows)=>rows.length?`<div class="fpMonInset fpSettlingList"><div class="fpMonCaption">${title}</div><div class="fpSettlingRow fpSettlingHead">${labels.map(x=>'<span>'+x+'</span>').join('')}<span></span></div>${rows.join('')}</div>`:'';
- bets.sort((a,b)=>(b.minute??-1)-(a.minute??-1)||(b.p??-1)-(a.p??-1));const fs=[...fixtures.values()].sort((a,b)=>(a.p??2)-(b.p??2));return head('LIVE BETS · AVG LIVE CONFIDENCE',['Confidence','Return','Bet','Time left'],bets.map(r=>`<button class="fpSettlingRow" onclick="fpMonOpenBet(${r.i})">${conf(r.p)}<span>${fpMoney(r.v)}</span><span>${r.bet}</span><span>${time(r.minute)}</span><span>›</span></button>`))+head('LIVE FIXTURE BREAKDOWN',['Confidence','Selection','Score','Time left'],fs.map(r=>`<button class="fpSettlingRow" style="grid-template-columns: .8fr 1.8fr .65fr 1fr 12px" onclick="fpOpenLiveBet(${r.i},${r.j})">${conf(r.p)}<span style="overflow-wrap:anywhere">${esc(r.name)}</span><span>${r.score}</span><span>${time(r.minute)}</span><span>›</span></button>`));}
+ bets.sort((a,b)=>(b.minute??-1)-(a.minute??-1)||(b.p??-1)-(a.p??-1));return head('LIVE BETS · AVG LIVE CONFIDENCE',['Confidence','Return','Bet','Time left'],bets.map(r=>`<button class="fpSettlingRow" onclick="fpMonOpenBet(${r.i})">${conf(r.p)}<span>${fpMoney(r.v)}</span><span>${r.bet}</span><span>${time(r.minute)}</span><span>›</span></button>`))+head('LIVE FIXTURE BREAKDOWN',['Confidence','Selection','Score','Time left'],fs.map(r=>`<button class="fpSettlingRow" style="grid-template-columns: .8fr 1.8fr .65fr 1fr 12px" onclick="fpOpenLiveBet(${r.i},${r.j})">${conf(r.p)}<span style="overflow-wrap:anywhere">${esc(r.name)}</span><span>${r.score}</span><span>${time(r.minute)}</span><span>›</span></button>`));}
 const fpTimingZones={eng:'Europe/London',wal:'Europe/London',sco:'Europe/London',nir:'Europe/London',ger:'Europe/Berlin',fra:'Europe/Paris',ned:'Europe/Amsterdam',esp:'Europe/Madrid',ita:'Europe/Rome',por:'Europe/Lisbon',bel:'Europe/Brussels',aut:'Europe/Vienna',bra:'America/Sao_Paulo',nor:'Europe/Oslo',arg:'America/Argentina/Buenos_Aires',ksa:'Asia/Riyadh',tha:'Asia/Bangkok',ven:'America/Caracas',swe:'Europe/Stockholm',col:'America/Bogota',bol:'America/La_Paz',idn:'Asia/Jakarta',tur:'Europe/Istanbul',den:'Europe/Copenhagen',gre:'Europe/Athens'};
 const fpTimingFormatters=new Map(),fpTimingMetaCache=new WeakMap();
 function fpTimingMeta(x){if(fpTimingMetaCache.has(x))return fpTimingMetaCache.get(x);const m=x.m,t=Date.parse(m.date),zone=fpTimingZones[x.league.split('.')[0]]||null;let day=null,hour=null;if(zone&&Number.isFinite(t)){if(!fpTimingFormatters.has(zone))fpTimingFormatters.set(zone,new Intl.DateTimeFormat('en-GB',{timeZone:zone,weekday:'short',hour:'2-digit',hourCycle:'h23'}));const parts=fpTimingFormatters.get(zone).formatToParts(t);day=parts.find(p=>p.type==='weekday')?.value;hour=Number(parts.find(p=>p.type==='hour')?.value);}const rest=id=>{if(!id)return null;for(let i=x.past.length-1;i>=0;i--){const q=x.past[i];if(q.homeId===id||q.awayId===id)return (t-Date.parse(q.date))/86400000;}return null;};const out={date:m.date,zone,day,hour,homeRest:rest(m.homeId),awayRest:rest(m.awayId),home:m.home,away:m.away};fpTimingMetaCache.set(x,out);return out;}
@@ -5147,7 +5174,7 @@ function fpGoalImpact(o,before,after){
 }
 function fpWatchLegsFor(m){
  const id=eventId(m),raw=String(m.id).replace(m.leagueId+'_',''),out=new Map();
- for(const b of fpActual)if(b.status==='pending')for(const l of b.legs)if(!l.result&&(String(l.id)===id||((!l.leagueId||l.leagueId===m.leagueId)&&String(l.id)===raw))){
+ for(const b of fpActual)if(b.status==='pending')for(const l of b.legs)if(!['won','lost','void'].includes(l.result)&&(String(l.id)===id||((!l.leagueId||l.leagueId===m.leagueId)&&String(l.id)===raw))){
   if(!out.has(l.outcome))out.set(l.outcome,l);
  }
  return out;
@@ -5265,57 +5292,101 @@ window.fpLiveScoreArrived=function(matches,st=null){
  }catch(e){console.warn('Live goal/watchlist update unavailable',e);}
 };
 
-// Compact, neutral watchlist using the same selection probability and ascending order as Bet Tracker.
+// Enrich the *same* fixture rows displayed beneath the Bet Tracker graph.
+// Optional prediction/pressure data must never determine whether a bet is listed.
+const fpWatchLastRows=new Map();
 function fpWatchRows(now=Date.now()){
- const fixtures=new Map(),liveById=new Map(state.liveMatches.map(m=>[eventId(m),m]));
- for(const [id,s] of fpObservedScores)if(now-s.seenAt<=120000){
-  const m=liveById.get(id);
-  if(!m||s.feedAt>=(m.scoreboardAt??0)&&!m.feedStale)liveById.set(id,{...m,...s.m});
+ const base=fpCollectLiveFixtureRows().fixtures,seen=new Set(base.map(r=>r.key));
+ // Keep a last verified row through short, incomplete feed refreshes. It is
+ // explicitly marked delayed, without a live probability or a new goal flash.
+ for(const row of base){
+  if(!row.m.feedStale)fpWatchLastRows.set(row.key,{row:{...row,m:{...row.m}},at:now});
  }
- const liveCandidates=[...liveById.values()],rawById=new Map(liveCandidates.map(m=>[m.leagueId+'|'+String(m.id).replace(m.leagueId+'_',''),m]));
- for(const [i,b] of fpActual.entries())if(b.status==='pending')for(const [j,l] of b.legs.entries()){
-  if(l.result)continue;
-  const m=liveById.get(String(l.id))||rawById.get(l.leagueId+'|'+String(l.id).replace(l.leagueId+'_',''))||fpMonLiveMatch(l,liveCandidates);
-  if(!m||!isLive(m)||isFinished(m))continue;
-  const id=eventId(m),key=id+'|'+l.outcome;
-  if(fixtures.has(key)){fixtures.get(key).count++;continue;}
-  const stale=m.feedStale||!validScore(m),p=stale?null:fpLiveLegProbability(l,m),minute=getElapsedLiveMinute(m),winning=stale?null:fpWatchWinning(l.outcome,m.homeScore,m.awayScore),pre=fpPreMarket(l,m),flash=fpWatchFlashes.get(key);
-  const st=state.liveStats[id],lean=!stale&&(!st?.scoreKey||st.scoreKey===m.homeScore+'|'+m.awayScore)?fpNextGoalPressure(m,st):null;
-  const against=lean&&lean.share!==null&&(lean.side==='home'||lean.side==='away')&&Math.max(lean.share,1-lean.share)>=.60&&fpGoalImpact(l.outcome,[m.homeScore,m.awayScore],[m.homeScore+(lean.side==='home'?1:0),m.awayScore+(lean.side==='away'?1:0)])!=='good'&&['H','A','D','1X','X2'].includes(l.outcome);
-  const label=l.outcome==='H'?m.home+' win':l.outcome==='A'?m.away+' win':l.outcome==='1X'?m.home+' or draw':l.outcome==='X2'?m.away+' or draw':l.outcome==='D'?'Draw':fpAccName(l);
+ for(const [key,cached] of fpWatchLastRows){
+  if(now-cached.at>120000){fpWatchLastRows.delete(key);continue;}
+  if(seen.has(key))continue;
+  const old=cached.row,terminal=fpObservedScores.get(old.id)?.m;
+  if(terminal&&isFinished(terminal)){fpWatchLastRows.delete(key);continue;}
+  const stillOpen=fpActual.some(b=>b.status==='pending'&&Array.isArray(b.legs)&&b.legs.some(l=>!['won','lost','void'].includes(l.result)&&l.outcome===old.l.outcome&&fpMonLiveMatch(l,[old.m])));
+  if(!stillOpen){fpWatchLastRows.delete(key);continue;}
+  if(state.liveLoading||state.liveFeedCoverage?.failed?.length)base.push({...old,m:{...old.m,feedStale:true},p:null});
+ }
+ return base.map(row=>{
+  const {id,key,l}=row;
+  const snap=fpObservedScores.get(id),old=row.m;
+  // Use a recently received verified in-play score immediately, but do not allow
+  // an asynchronous or terminal snapshot to remove a row from the tracker list.
+  const newest=snap&&now-snap.seenAt<=120000&&snap.feedAt>=(old.scoreboardAt??0)&&isLive(snap.m)&&!isFinished(snap.m)&&!snap.m.feedStale&&!old.feedStale;
+  const m=newest?{...old,...snap.m}:old;
+  const stale=!!m.feedStale||!validScore(m),flash=fpWatchFlashes.get(key);
+  let p=stale?null:row.p,minute=row.minute,lean=null,pre=null;
+  if(newest&&m.homeScore+'|'+m.awayScore!==old.homeScore+'|'+old.awayScore){
+   try{p=fpLiveLegProbability(l,m);}catch(_){p=null;}
+  }
+  if(newest)try{minute=getElapsedLiveMinute(m);}catch(_){}
+  try{pre=fpPreMarket(l,m);}catch(_){}
+  const st=state.liveStats[id];
+  if(!stale&&(!st?.scoreKey||st.scoreKey===m.homeScore+'|'+m.awayScore))try{lean=fpNextGoalPressure(m,st);}catch(_){}
+  const winning=stale?null:fpWatchWinning(l.outcome,m.homeScore,m.awayScore);
+  const against=lean&&Number.isFinite(lean.share)&&(lean.side==='home'||lean.side==='away')&&Math.max(lean.share,1-lean.share)>=.60&&['caution','bad'].includes(fpGoalImpact(l.outcome,[m.homeScore,m.awayScore],[m.homeScore+(lean.side==='home'?1:0),m.awayScore+(lean.side==='away'?1:0)]));
+  const label=l.outcome==='H'?m.home+' win':l.outcome==='A'?m.away+' win':l.outcome==='1X'?m.home+' or draw':l.outcome==='X2'?m.away+' or draw':l.outcome==='D'?'Draw':row.name;
   const recent=flash&&now-flash.at<=180000,notice=stale?'Score feed delayed':recent&&flash.impact!=='good'?(flash.impact==='bad'?'Bet no longer winning':'Goal against'):winning===false?'Not winning':against?'Pressure against':null;
-  fixtures.set(key,{id,key,i,j,l,m,p,pre,minute,winning,flash,lean,notice,label,count:1,stale});
+  return {...row,m,p,pre,minute,winning,flash,lean,notice,label,stale};
+ }).sort((a,b)=>(a.p??2)-(b.p??2));
+}
+let fpWatchLastHTML=null,fpWatchDiagnostics={build:'Live watch R3',rows:0,updates:0,error:null};
+function fpWatchPatchBody(body,html){
+ // Avoid repositioning DOM nodes on unchanged refreshes. The fixed header and
+ // panel itself are never part of this patch.
+ if(fpWatchLastHTML===html&&body.childElementCount)return;
+ try{fpPatchLive(body,html);}
+ catch(e){
+  // Recover from a patch exception without losing the user's expanded rows.
+  const open=new Set([...body.querySelectorAll('details[open]')].map(d=>d.id));
+  body.innerHTML=html;
+  body.querySelectorAll('details').forEach(d=>{if(open.has(d.id))d.open=true;});
+  console.warn('Watchlist body patch recovered',e);
  }
- return [...fixtures.values()].sort((a,b)=>(a.p??2)-(b.p??2)||a.key.localeCompare(b.key));
+ fpWatchLastHTML=html;
 }
 function fpRenderMyLiveBets(now=Date.now()){
- const root=$('myLiveBets');if(!root)return;
- const rows=fpWatchRows(now);
+ const root=$('fpLiveBetWatch'),body=$('fpLiveBetWatchBody'),count=$('fpLiveBetWatchCount');if(!root||!body||!count)return;
  root.hidden=false;
+ let rows;
+ try{rows=fpWatchRows(now);}
+ catch(e){
+  fpWatchDiagnostics.error=String(e?.message||e);
+  // Don't erase an already populated list if one refresh fails.
+  if(!body.querySelector('.fp-watch-item'))fpWatchPatchBody(body,'<div class="fp-watch-empty">Live bet data unavailable · Refresh live data</div>');
+  console.warn('Watchlist source unavailable',e);return;
+ }
+ count.textContent=new Set(rows.map(r=>r.id)).size+' fixtures';
+ fpWatchDiagnostics={build:'Live watch R3',rows:rows.length,activeBets:fpActual.filter(b=>b.status==='pending').length,liveMatches:state.liveMatches.length,updates:fpWatchDiagnostics.updates+1,updated:new Date(now).toISOString(),error:null};
  if(!rows.length){
-  const pending=fpActual.some(b=>b.status==='pending'&&b.legs.some(l=>!l.result));
+  const pending=fpActual.some(b=>b.status==='pending'&&Array.isArray(b.legs)&&b.legs.some(l=>!['won','lost','void'].includes(l.result)));
   const waiting=pending&&(state.liveLoading||!state.liveLastUpdated);
   const unavailable=pending&&!waiting&&state.liveFeedCoverage?.failed?.length;
   const message=waiting?'Waiting for live scores…':unavailable?'Live scores incomplete · No live bets confirmed':'No live bets right now';
-  fpPatchLive(root,'<div class="fp-watch-title"><strong>My live bets</strong><span>0 fixtures</span></div><div class="fp-watch-empty">'+esc(message)+'</div>');
-  return;
+  fpWatchPatchBody(body,'<div class="fp-watch-empty">'+esc(message)+'</div>');return;
  }
  const percent=p=>Number.isFinite(p)?Math.round(p*100)+'%':'—';
  const detail=(label,value)=>'<div class="fp-watch-detail-line"><span>'+esc(label)+'</span><span>'+esc(value)+'</span></div>';
- const html='<div class="fp-watch-title"><strong>My live bets</strong><span>'+new Set(rows.map(r=>r.id)).size+' fixtures</span></div><div class="fp-watch-grid fp-watch-head"><span>Live % ↑</span><span>Fixture / selection</span><span>Score</span><span>Min</span><span></span></div>'+rows.map(r=>{
-  const {m,l,flash,lean}=r,fresh=!r.stale&&flash?.until>now,score=validScore(m)?fpScoreText(m.homeScore,m.awayScore):'—';
+ const html='<div class="fp-watch-grid fp-watch-head"><span>Live % ↑</span><span>Fixture / selection</span><span>Score</span><span>Min</span><span></span></div>'+rows.map(r=>{
+  const {m,flash,lean}=r,fresh=!r.stale&&flash?.until>now,score=validScore(m)?fpScoreText(m.homeScore,m.awayScore):'—';
   const latest=flash?(flash.side==='home'?m.home:m.away)+' goal · '+flash.score+(Number.isFinite(flash.minute)?' · '+Math.floor(flash.minute)+'′':''):'';
   const leanText=lean&&Number.isFinite(lean.share)?m.home+' '+Math.round(lean.share*100)+' : '+(100-Math.round(lean.share*100))+' '+m.away:'Unavailable';
   const preText=percent(r.pre)+' → '+percent(r.p);
-  const matchMinute=/half.?time/i.test(m.statusName||'')?'HT':Number.isFinite(r.minute)?Math.floor(r.minute)+'′':'—';
+  const matchMinute=r.stale?'—':/half.?time/i.test(m.statusName||'')?'HT':Number.isFinite(r.minute)?Math.floor(r.minute)+'′':'—';
   const label=r.label+(r.count>1?' · '+r.count+' bets':'')+(r.notice?' · '+r.notice:'');
   return '<details id="fpWatch-'+esc(r.key)+'" class="fp-watch-item"><summary class="fp-watch-grid fp-watch-row '+(fresh?'fp-watch-pulse fp-watch-'+flash.impact:'')+'" '+(fresh?'data-live-pulse="'+flash.token+'" data-pulse-until="'+flash.until+'"':'')+'><span class="fp-watch-prob">'+percent(r.p)+'</span><span class="fp-watch-team">'+esc(m.home)+' – '+esc(m.away)+'<small>'+esc(label)+'</small></span><strong class="fp-watch-score">'+esc(score)+'</strong><span class="fp-watch-min">'+esc(matchMinute)+'</span><span class="fp-watch-arrow">›</span></summary><div class="fp-watch-expand">'+detail('Pre-match → live',preText)+detail('Bet status',r.winning===null?'Unavailable':r.winning?'Currently winning':'Currently not winning')+(latest?detail('Latest observed goal',latest):'')+detail('Next-goal pressure',leanText)+detail('Cash-out offer','Unavailable from ESPN')+'<button type="button" class="btn secondary small" data-fp-watch-open="'+esc(r.id)+'">View live match</button></div></details>';
  }).join('');
- fpPatchLive(root,html);fpSyncLivePulses(root);
+ fpWatchPatchBody(body,html);fpSyncLivePulses(body);
 }
-window.fpRefreshLiveBetWatch=()=>{if($('live')?.hidden)return;try{fpRenderMyLiveBets();}catch(e){console.warn('Live bet watch refresh unavailable',e);}};
+window.fpWatchDiagnostic=()=>{let trackerRows=null;try{trackerRows=fpCollectLiveFixtureRows().fixtures.length;}catch(_){}return {...fpWatchDiagnostics,visible:!!$('fpLiveBetWatch')&&!$('fpLiveBetWatch').hidden,trackerRows};};
+window.fpRefreshLiveBetWatch=()=>{if($('live')?.hidden)return;try{fpRenderMyLiveBets();}catch(e){fpWatchDiagnostics.error=String(e?.message||e);console.warn('Live bet watch refresh unavailable',e);}};
 const fpWatchRenderBase=renderLive;
-renderLive=function(){fpWatchRenderBase();window.fpRefreshLiveBetWatch();};
+renderLive=function(){try{fpWatchRenderBase();}finally{window.fpRefreshLiveBetWatch();}};
+
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-fp-watch-open]');if(btn)fpOpenWatchedMatch(btn.dataset.fpWatchOpen);});
 setInterval(()=>{
  const now=Date.now();
@@ -5658,36 +5729,37 @@ fp3StorageReady=fp3RestoreStorage().then(async()=>{await aiRestore();await Promi
 #busy.fp-fixture-busy #busyPercent{font-size:12px!important;font-weight:500!important;color:#c69bff;margin:0}
 #busy.fp-fixture-busy #dualCancel{font-size:12px;min-height:30px;margin-top:6px!important;padding:5px 9px}
 </style><style id="fp-ai-accuracy-first">.mt-result b.mt-green{color:#65e3b1}.mt-track i.blocked{background:#f2ae74!important}.mt-ai-note.mt-ai-active{border-color:#315d4b;color:#65e3b1}.mt-ai-note.mt-ai-blocked{color:#fac18c;border-color:#68503b}.mt-ai-note{font-size:11px!important;line-height:1.35}.mt-result .mt-track i.blocked{background:#f2ae74!important}</style><style id="fp-live-watch-update">
-#live #myLiveBets{margin:0 0 8px;padding:9px 10px;background:#1c2130;border:1px solid #35394b;border-radius:7px;min-width:0}
-#myLiveBets .fp-watch-title{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:6px}
-#myLiveBets .fp-watch-title strong{font-size:14px;font-weight:550}
-#myLiveBets .fp-watch-title>span{font-size:11px;color:#aab1c4}
-#myLiveBets .fp-watch-empty{font-size:12px;color:#aab1c4;padding:5px 0 2px}
-#myLiveBets .fp-watch-grid{display:grid;grid-template-columns:58px minmax(0,1fr) 48px 32px 12px;gap:7px;align-items:center;min-width:0;font-variant-numeric:tabular-nums}
-#myLiveBets .fp-watch-head{padding:6px 0;color:#aab1c4;font-size:11px}
-#myLiveBets .fp-watch-head>span:nth-child(3),#myLiveBets .fp-watch-head>span:nth-child(4){text-align:center}
-#myLiveBets .fp-watch-item{margin:0!important;padding:0!important;border:0!important;border-top:1px solid #35394b!important;background:transparent!important;box-shadow:none;border-radius:0!important}
-#myLiveBets .fp-watch-row{list-style:none;min-height:45px;padding:6px 0;margin:0;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#f5f7fb;line-height:1.35;font-size:13px;font-weight:400}
-#myLiveBets .fp-watch-row::-webkit-details-marker{display:none}
-#myLiveBets .fp-watch-row::marker{content:''}
-#myLiveBets .fp-watch-row::after{content:none!important}
-#myLiveBets .fp-watch-prob{font-size:16px;font-weight:500;white-space:nowrap}
-#myLiveBets .fp-watch-team{display:block;min-width:0;overflow-wrap:anywhere}
-#myLiveBets .fp-watch-team small{display:block;color:#aab1c4;font-size:11px;margin-top:2px}
-#myLiveBets .fp-watch-score{font-size:15px;font-weight:550;text-align:center;white-space:nowrap}
-#myLiveBets .fp-watch-min{font-size:12px;text-align:center;color:#aab1c4}
-#myLiveBets .fp-watch-arrow{color:#aab1c4;text-align:center;font-size:17px}
-#myLiveBets .fp-watch-item[open] .fp-watch-arrow{transform:rotate(90deg)}
-#myLiveBets .fp-watch-expand{display:grid;gap:5px;background:#171b28;border-radius:5px;margin:1px 0 7px;padding:6px 8px;font-size:12px;color:#aab1c4}
-#myLiveBets .fp-watch-detail-line{display:flex;align-items:baseline;justify-content:space-between;gap:7px}
-#myLiveBets .fp-watch-detail-line>span:last-child{color:#f5f7fb;text-align:right;overflow-wrap:anywhere}
-#myLiveBets .fp-watch-expand button{justify-self:end;margin:3px 0 0}
-#myLiveBets .fp-watch-pulse{animation:jointPulse 1.2s ease-in-out 4}
-#myLiveBets .fp-watch-caution{animation-name:fpWatchAmber}
-#myLiveBets .fp-watch-bad{animation-name:fpWatchRed}
+#live:not([hidden])>#fpLiveBetWatch{display:block!important;visibility:visible!important}
+#live #fpLiveBetWatch{margin:0 0 8px;padding:9px 10px;background:#1c2130;border:1px solid #35394b;border-radius:7px;min-width:0}
+#fpLiveBetWatch .fp-watch-title{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:6px}
+#fpLiveBetWatch .fp-watch-title strong{font-size:14px;font-weight:550}
+#fpLiveBetWatch .fp-watch-title>span{font-size:11px;color:#aab1c4}
+#fpLiveBetWatch .fp-watch-empty{font-size:12px;color:#aab1c4;padding:5px 0 2px}
+#fpLiveBetWatch .fp-watch-grid{display:grid;grid-template-columns:58px minmax(0,1fr) 48px 32px 12px;gap:7px;align-items:center;min-width:0;font-variant-numeric:tabular-nums}
+#fpLiveBetWatch .fp-watch-head{padding:6px 0;color:#aab1c4;font-size:11px}
+#fpLiveBetWatch .fp-watch-head>span:nth-child(3),#fpLiveBetWatch .fp-watch-head>span:nth-child(4){text-align:center}
+#fpLiveBetWatch .fp-watch-item{margin:0!important;padding:0!important;border:0!important;border-top:1px solid #35394b!important;background:transparent!important;box-shadow:none;border-radius:0!important}
+#fpLiveBetWatch .fp-watch-row{list-style:none;min-height:45px;padding:6px 0;margin:0;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#f5f7fb;line-height:1.35;font-size:13px;font-weight:400}
+#fpLiveBetWatch .fp-watch-row::-webkit-details-marker{display:none}
+#fpLiveBetWatch .fp-watch-row::marker{content:''}
+#fpLiveBetWatch .fp-watch-row::after{content:none!important}
+#fpLiveBetWatch .fp-watch-prob{font-size:16px;font-weight:500;white-space:nowrap}
+#fpLiveBetWatch .fp-watch-team{display:block;min-width:0;overflow-wrap:anywhere}
+#fpLiveBetWatch .fp-watch-team small{display:block;color:#aab1c4;font-size:11px;margin-top:2px}
+#fpLiveBetWatch .fp-watch-score{font-size:15px;font-weight:550;text-align:center;white-space:nowrap}
+#fpLiveBetWatch .fp-watch-min{font-size:12px;text-align:center;color:#aab1c4}
+#fpLiveBetWatch .fp-watch-arrow{color:#aab1c4;text-align:center;font-size:17px}
+#fpLiveBetWatch .fp-watch-item[open] .fp-watch-arrow{transform:rotate(90deg)}
+#fpLiveBetWatch .fp-watch-expand{display:grid;gap:5px;background:#171b28;border-radius:5px;margin:1px 0 7px;padding:6px 8px;font-size:12px;color:#aab1c4}
+#fpLiveBetWatch .fp-watch-detail-line{display:flex;align-items:baseline;justify-content:space-between;gap:7px}
+#fpLiveBetWatch .fp-watch-detail-line>span:last-child{color:#f5f7fb;text-align:right;overflow-wrap:anywhere}
+#fpLiveBetWatch .fp-watch-expand button{justify-self:end;margin:3px 0 0}
+#fpLiveBetWatch .fp-watch-pulse{animation:jointPulse 1.2s ease-in-out 4}
+#fpLiveBetWatch .fp-watch-caution{animation-name:fpWatchAmber}
+#fpLiveBetWatch .fp-watch-bad{animation-name:fpWatchRed}
 @keyframes fpWatchAmber{50%{border-color:#f7bf68;box-shadow:0 0 10px #f7bf6880}}
 @keyframes fpWatchRed{50%{border-color:#f87171;box-shadow:0 0 10px #f8717180}}
-@media(prefers-reduced-motion:reduce){#myLiveBets .fp-watch-pulse{animation:none;border-color:#61e7b1}#myLiveBets .fp-watch-caution{border-color:#f7bf68}#myLiveBets .fp-watch-bad{border-color:#f87171}}
-@media(max-width:400px){#live #myLiveBets{padding:8px 7px}#myLiveBets .fp-watch-grid{grid-template-columns:48px minmax(0,1fr) 34px 28px 9px;gap:4px}#myLiveBets .fp-watch-team{font-size:12px}#myLiveBets .fp-watch-prob{font-size:15px}#myLiveBets .fp-watch-score{font-size:14px}}
+@media(prefers-reduced-motion:reduce){#fpLiveBetWatch .fp-watch-pulse{animation:none;border-color:#61e7b1}#fpLiveBetWatch .fp-watch-caution{border-color:#f7bf68}#fpLiveBetWatch .fp-watch-bad{border-color:#f87171}}
+@media(max-width:400px){#live #fpLiveBetWatch{padding:8px 7px}#fpLiveBetWatch .fp-watch-grid{grid-template-columns:48px minmax(0,1fr) 34px 28px 9px;gap:4px}#fpLiveBetWatch .fp-watch-team{font-size:12px}#fpLiveBetWatch .fp-watch-prob{font-size:15px}#fpLiveBetWatch .fp-watch-score{font-size:14px}}
 
 </style></body></html>
