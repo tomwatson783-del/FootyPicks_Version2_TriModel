@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10131d">
-<title>Footy Picks 10.0 · Live watch R3</title>
+<title>Footy Picks 10.0 · Live watch R4</title>
 <style>
 :root{
  color-scheme:dark;
@@ -885,7 +885,7 @@ section .fpNewCard{display:flex;flex-direction:column;gap:12px}section .fpNewCar
   <div class="live-header-line"><h2>Live Centre</h2><button id="liveRefresh" type="button" class="btn secondary small">Refresh live data</button></div>
   <div class="live-feed-line"><span class="live-count"><span class="live-pulse"></span><span id="liveStatus">Connecting…</span></span><span id="liveUpdated">Waiting for data…</span></div>
  </div>
- <div id="fpLiveBetWatch" class="panel" data-build="live-watch-r3"><div class="fp-watch-title"><strong>My live bets</strong><span id="fpLiveBetWatchCount">0 fixtures</span></div><div id="fpLiveBetWatchBody"><div class="fp-watch-empty">Waiting for live scores…</div></div></div>
+ <details id="fpLiveBetWatch" class="panel" data-build="live-watch-r4" open><summary class="fp-watch-title"><strong>My live bets</strong><span class="fp-watch-title-end"><span id="fpLiveBetWatchCount">0 fixtures</span><span class="fp-watch-toggle" aria-hidden="true">›</span></span></summary><div id="fpLiveBetWatchBody"><div class="fp-watch-empty">Waiting for live scores…</div></div></details>
  <div id="recentGoals" aria-live="polite"></div>
  <div id="recentRedCards" aria-live="polite"></div>
  <div class="controls" style="margin:10px 0">
@@ -5330,11 +5330,11 @@ function fpWatchRows(now=Date.now()){
   const winning=stale?null:fpWatchWinning(l.outcome,m.homeScore,m.awayScore);
   const against=lean&&Number.isFinite(lean.share)&&(lean.side==='home'||lean.side==='away')&&Math.max(lean.share,1-lean.share)>=.60&&['caution','bad'].includes(fpGoalImpact(l.outcome,[m.homeScore,m.awayScore],[m.homeScore+(lean.side==='home'?1:0),m.awayScore+(lean.side==='away'?1:0)]));
   const label=l.outcome==='H'?m.home+' win':l.outcome==='A'?m.away+' win':l.outcome==='1X'?m.home+' or draw':l.outcome==='X2'?m.away+' or draw':l.outcome==='D'?'Draw':row.name;
-  const recent=flash&&now-flash.at<=180000,notice=stale?'Score feed delayed':recent&&flash.impact!=='good'?(flash.impact==='bad'?'Bet no longer winning':'Goal against'):winning===false?'Not winning':against?'Pressure against':null;
+  const notice=stale?'Score feed delayed':against?'Pressure against':null;
   return {...row,m,p,pre,minute,winning,flash,lean,notice,label,stale};
  }).sort((a,b)=>(a.p??2)-(b.p??2));
 }
-let fpWatchLastHTML=null,fpWatchDiagnostics={build:'Live watch R3',rows:0,updates:0,error:null};
+let fpWatchLastHTML=null,fpWatchDiagnostics={build:'Live watch R4',rows:0,updates:0,error:null};
 function fpWatchPatchBody(body,html){
  // Avoid repositioning DOM nodes on unchanged refreshes. The fixed header and
  // panel itself are never part of this patch.
@@ -5361,7 +5361,7 @@ function fpRenderMyLiveBets(now=Date.now()){
   console.warn('Watchlist source unavailable',e);return;
  }
  count.textContent=new Set(rows.map(r=>r.id)).size+' fixtures';
- fpWatchDiagnostics={build:'Live watch R3',rows:rows.length,activeBets:fpActual.filter(b=>b.status==='pending').length,liveMatches:state.liveMatches.length,updates:fpWatchDiagnostics.updates+1,updated:new Date(now).toISOString(),error:null};
+ fpWatchDiagnostics={build:'Live watch R4',rows:rows.length,activeBets:fpActual.filter(b=>b.status==='pending').length,liveMatches:state.liveMatches.length,updates:fpWatchDiagnostics.updates+1,updated:new Date(now).toISOString(),error:null};
  if(!rows.length){
   const pending=fpActual.some(b=>b.status==='pending'&&Array.isArray(b.legs)&&b.legs.some(l=>!['won','lost','void'].includes(l.result)));
   const waiting=pending&&(state.liveLoading||!state.liveLastUpdated);
@@ -5378,9 +5378,14 @@ function fpRenderMyLiveBets(now=Date.now()){
   const preText=percent(r.pre)+' → '+percent(r.p);
   const matchMinute=r.stale?'—':/half.?time/i.test(m.statusName||'')?'HT':Number.isFinite(r.minute)?Math.floor(r.minute)+'′':'—';
   const label=r.label+(r.count>1?' · '+r.count+' bets':'')+(r.notice?' · '+r.notice:'');
-  return '<details id="fpWatch-'+esc(r.key)+'" class="fp-watch-item"><summary class="fp-watch-grid fp-watch-row '+(fresh?'fp-watch-pulse fp-watch-'+flash.impact:'')+'" '+(fresh?'data-live-pulse="'+flash.token+'" data-pulse-until="'+flash.until+'"':'')+'><span class="fp-watch-prob">'+percent(r.p)+'</span><span class="fp-watch-team">'+esc(m.home)+' – '+esc(m.away)+'<small>'+esc(label)+'</small></span><strong class="fp-watch-score">'+esc(score)+'</strong><span class="fp-watch-min">'+esc(matchMinute)+'</span><span class="fp-watch-arrow">›</span></summary><div class="fp-watch-expand">'+detail('Pre-match → live',preText)+detail('Bet status',r.winning===null?'Unavailable':r.winning?'Currently winning':'Currently not winning')+(latest?detail('Latest observed goal',latest):'')+detail('Next-goal pressure',leanText)+detail('Cash-out offer','Unavailable from ESPN')+'<button type="button" class="btn secondary small" data-fp-watch-open="'+esc(r.id)+'">View live match</button></div></details>';
+  return '<details id="fpWatch-'+esc(r.key)+'" class="fp-watch-item"><summary class="fp-watch-grid fp-watch-row '+(fresh?'fp-watch-pulse fp-watch-'+flash.impact:'')+'" '+(fresh?'data-live-pulse="'+flash.token+'" data-pulse-until="'+flash.until+'"':'')+'><span class="fp-watch-prob">'+percent(r.p)+'</span><span class="fp-watch-team">'+esc(m.home)+' – '+esc(m.away)+'<small>'+esc(label)+'</small></span><strong class="fp-watch-score">'+esc(score)+'</strong><span class="fp-watch-min">'+esc(matchMinute)+'</span><span class="fp-watch-arrow">›</span></summary><div class="fp-watch-expand">'+detail('Pre-match → live',preText)+(latest?detail('Latest observed goal',latest):'')+detail('Next-goal pressure',leanText)+detail('Cash-out offer','Unavailable from ESPN')+'<button type="button" class="btn secondary small" data-fp-watch-open="'+esc(r.id)+'">View live match</button></div></details>';
  }).join('');
  fpWatchPatchBody(body,html);fpSyncLivePulses(body);
+}
+const fpWatchPanel=$('fpLiveBetWatch');
+if(fpWatchPanel){
+ try{const saved=localStorage.getItem('fp_live_watch_open_v1');if(saved!==null)fpWatchPanel.open=saved!=='0';}catch(_){}
+ fpWatchPanel.addEventListener('toggle',()=>{try{localStorage.setItem('fp_live_watch_open_v1',fpWatchPanel.open?'1':'0');}catch(_){}});
 }
 window.fpWatchDiagnostic=()=>{let trackerRows=null;try{trackerRows=fpCollectLiveFixtureRows().fixtures.length;}catch(_){}return {...fpWatchDiagnostics,visible:!!$('fpLiveBetWatch')&&!$('fpLiveBetWatch').hidden,trackerRows};};
 window.fpRefreshLiveBetWatch=()=>{if($('live')?.hidden)return;try{fpRenderMyLiveBets();}catch(e){fpWatchDiagnostics.error=String(e?.message||e);console.warn('Live bet watch refresh unavailable',e);}};
@@ -5730,25 +5735,32 @@ fp3StorageReady=fp3RestoreStorage().then(async()=>{await aiRestore();await Promi
 #busy.fp-fixture-busy #dualCancel{font-size:12px;min-height:30px;margin-top:6px!important;padding:5px 9px}
 </style><style id="fp-ai-accuracy-first">.mt-result b.mt-green{color:#65e3b1}.mt-track i.blocked{background:#f2ae74!important}.mt-ai-note.mt-ai-active{border-color:#315d4b;color:#65e3b1}.mt-ai-note.mt-ai-blocked{color:#fac18c;border-color:#68503b}.mt-ai-note{font-size:11px!important;line-height:1.35}.mt-result .mt-track i.blocked{background:#f2ae74!important}</style><style id="fp-live-watch-update">
 #live:not([hidden])>#fpLiveBetWatch{display:block!important;visibility:visible!important}
-#live #fpLiveBetWatch{margin:0 0 8px;padding:9px 10px;background:#1c2130;border:1px solid #35394b;border-radius:7px;min-width:0}
-#fpLiveBetWatch .fp-watch-title{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:6px}
-#fpLiveBetWatch .fp-watch-title strong{font-size:14px;font-weight:550}
-#fpLiveBetWatch .fp-watch-title>span{font-size:11px;color:#aab1c4}
+#live #fpLiveBetWatch{margin:0 0 8px;padding:10px;background:#1c2130;border:1px solid #35394b;border-radius:7px;min-width:0}
+#fpLiveBetWatch>.fp-watch-title{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:21px;padding:0;margin:0;list-style:none;cursor:pointer;font-size:12px;line-height:1.35;color:#f5f7fb}
+#fpLiveBetWatch>.fp-watch-title::-webkit-details-marker{display:none}
+#fpLiveBetWatch>.fp-watch-title::marker{content:''}
+#fpLiveBetWatch>.fp-watch-title::after{content:none!important}
+#fpLiveBetWatch>.fp-watch-title strong{font-size:12px;font-weight:600}
+#fpLiveBetWatch .fp-watch-title-end{display:flex;align-items:center;gap:8px;font-size:11px;color:#aab1c4}
+#fpLiveBetWatch .fp-watch-toggle{display:inline-block;font-size:13px;line-height:1;width:10px;text-align:center}
+#fpLiveBetWatch[open]>.fp-watch-title .fp-watch-toggle{transform:rotate(90deg)}
+#fpLiveBetWatch[open]>#fpLiveBetWatchBody{margin-top:5px}
+#fpLiveBetWatch:not([open])>#fpLiveBetWatchBody{display:none!important}
 #fpLiveBetWatch .fp-watch-empty{font-size:12px;color:#aab1c4;padding:5px 0 2px}
-#fpLiveBetWatch .fp-watch-grid{display:grid;grid-template-columns:58px minmax(0,1fr) 48px 32px 12px;gap:7px;align-items:center;min-width:0;font-variant-numeric:tabular-nums}
+#fpLiveBetWatch .fp-watch-grid{display:grid;grid-template-columns:43px minmax(0,1fr) 38px 30px 10px;gap:6px;align-items:center;min-width:0;font-variant-numeric:tabular-nums}
 #fpLiveBetWatch .fp-watch-head{padding:6px 0;color:#aab1c4;font-size:11px}
 #fpLiveBetWatch .fp-watch-head>span:nth-child(3),#fpLiveBetWatch .fp-watch-head>span:nth-child(4){text-align:center}
 #fpLiveBetWatch .fp-watch-item{margin:0!important;padding:0!important;border:0!important;border-top:1px solid #35394b!important;background:transparent!important;box-shadow:none;border-radius:0!important}
-#fpLiveBetWatch .fp-watch-row{list-style:none;min-height:45px;padding:6px 0;margin:0;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#f5f7fb;line-height:1.35;font-size:13px;font-weight:400}
+#fpLiveBetWatch .fp-watch-row{list-style:none;min-height:37px;padding:5px 0;margin:0;border:1px solid transparent;border-radius:5px;cursor:pointer;color:#f5f7fb;line-height:1.35;font-size:12px;font-weight:400}
 #fpLiveBetWatch .fp-watch-row::-webkit-details-marker{display:none}
 #fpLiveBetWatch .fp-watch-row::marker{content:''}
 #fpLiveBetWatch .fp-watch-row::after{content:none!important}
-#fpLiveBetWatch .fp-watch-prob{font-size:16px;font-weight:500;white-space:nowrap}
-#fpLiveBetWatch .fp-watch-team{display:block;min-width:0;overflow-wrap:anywhere}
-#fpLiveBetWatch .fp-watch-team small{display:block;color:#aab1c4;font-size:11px;margin-top:2px}
-#fpLiveBetWatch .fp-watch-score{font-size:15px;font-weight:550;text-align:center;white-space:nowrap}
+#fpLiveBetWatch .fp-watch-prob{font-size:12px;font-weight:500;white-space:nowrap}
+#fpLiveBetWatch .fp-watch-team{display:block;min-width:0;overflow-wrap:anywhere;font-size:12px;font-weight:500}
+#fpLiveBetWatch .fp-watch-team small{display:block;color:#aab1c4;font-size:11px;font-weight:400;line-height:1.35;margin-top:1px}
+#fpLiveBetWatch .fp-watch-score{font-size:12px;font-weight:500;text-align:center;white-space:nowrap}
 #fpLiveBetWatch .fp-watch-min{font-size:12px;text-align:center;color:#aab1c4}
-#fpLiveBetWatch .fp-watch-arrow{color:#aab1c4;text-align:center;font-size:17px}
+#fpLiveBetWatch .fp-watch-arrow{color:#aab1c4;text-align:center;font-size:13px}
 #fpLiveBetWatch .fp-watch-item[open] .fp-watch-arrow{transform:rotate(90deg)}
 #fpLiveBetWatch .fp-watch-expand{display:grid;gap:5px;background:#171b28;border-radius:5px;margin:1px 0 7px;padding:6px 8px;font-size:12px;color:#aab1c4}
 #fpLiveBetWatch .fp-watch-detail-line{display:flex;align-items:baseline;justify-content:space-between;gap:7px}
@@ -5760,6 +5772,6 @@ fp3StorageReady=fp3RestoreStorage().then(async()=>{await aiRestore();await Promi
 @keyframes fpWatchAmber{50%{border-color:#f7bf68;box-shadow:0 0 10px #f7bf6880}}
 @keyframes fpWatchRed{50%{border-color:#f87171;box-shadow:0 0 10px #f8717180}}
 @media(prefers-reduced-motion:reduce){#fpLiveBetWatch .fp-watch-pulse{animation:none;border-color:#61e7b1}#fpLiveBetWatch .fp-watch-caution{border-color:#f7bf68}#fpLiveBetWatch .fp-watch-bad{border-color:#f87171}}
-@media(max-width:400px){#live #fpLiveBetWatch{padding:8px 7px}#fpLiveBetWatch .fp-watch-grid{grid-template-columns:48px minmax(0,1fr) 34px 28px 9px;gap:4px}#fpLiveBetWatch .fp-watch-team{font-size:12px}#fpLiveBetWatch .fp-watch-prob{font-size:15px}#fpLiveBetWatch .fp-watch-score{font-size:14px}}
+@media(max-width:400px){#live #fpLiveBetWatch{padding:10px}#fpLiveBetWatch .fp-watch-grid{grid-template-columns:40px minmax(0,1fr) 34px 28px 9px;gap:4px}}
 
 </style></body></html>
