@@ -5154,83 +5154,105 @@ const fpInsightIndexCache=new Map(),fpInsightLocalArchives=new Map(),fpInsightAr
 let fpInsightEpoch=0,fpInsightRefreshTimer=null;
 const fpInsightResult=(gf,ga)=>gf>ga?'W':gf===ga?'D':'L';
 const fpInsightPoints=r=>r==='W'?3:r==='D'?1:0;
-function fpInsightBand(a,b){return !a||!b||a.n<5||b.n<5?null:a.pts/a.n-b.pts/b.n>.45?'weaker':b.pts/b.n-a.pts/a.n>.45?'stronger':'similar';}
+function fpInsightStats(rows){
+ const n=rows.length,count=fn=>rows.reduce((a,r)=>a+Number(fn(r)),0),w=count(r=>r.result==='W'),d=count(r=>r.result==='D'),l=count(r=>r.result==='L');
+ return {n,w,d,l,pts:3*w+d,scored:count(r=>r.gf>0),conceded:count(r=>r.ga>0),gf:rows.reduce((a,r)=>a+r.gf,0),ga:rows.reduce((a,r)=>a+r.ga,0)};
+}
+function fpInsightProfile(rows,venue){
+ const q=fpInsightStats(rows),recent=fpInsightStats(rows.slice(-5)),v=fpInsightStats(rows.filter(r=>r.venue===venue));
+ return {n:q.n,ppg:q.n>=5?q.pts/q.n:null,recent:recent.n>=5?recent.pts/recent.n:null,gf:q.n>=5?q.gf/q.n:null,ga:q.n>=5?q.ga/q.n:null,vn:v.n,vppg:v.n>=4?v.pts/v.n:null,vgf:v.n>=4?v.gf/v.n:null,vga:v.n>=4?v.ga/v.n:null,rank:null,venue};
+}
+function fpInsightProfiles(records,cutoff=Infinity){
+ const map=new Map();
+ for(const [k,rows] of records){const prior=rows.filter(x=>x.date<cutoff);map.set(k,{H:fpInsightProfile(prior,'H'),A:fpInsightProfile(prior,'A')});}
+ for(const venue of ['H','A']){const peers=[...map.values()].map(p=>p[venue]).filter(p=>p.vppg!==null);if(peers.length>=6)for(const p of peers)p.rank=(peers.filter(q=>q.vppg>p.vppg).length+.5*(peers.filter(q=>q.vppg===p.vppg).length-1))/(peers.length-1);}
+ return map;
+}
 function fpInsightBuildIndex(matches,id,now=Date.now()){
  const verified=fp3CleanReplay(matches,[id]).matches.filter(m=>isFinished(m)&&Date.parse(m.date)<now).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date)||eventId(a).localeCompare(eventId(b))),seasons=new Map();
- // Compare records from before the historical match day; concurrent games cannot leak into the comparison.
- for(let i=0;i<verified.length;){const day=new Date(verified[i].date).toISOString().slice(0,10);let j=i+1;while(j<verified.length&&new Date(verified[j].date).toISOString().slice(0,10)===day)j++;const pending=[];
-  for(const m of verified.slice(i,j)){const y=season(m.date,id);let z=seasons.get(y);if(!z){z={records:new Map(),totals:new Map()};seasons.set(y,z);}
-   const h=String(m.homeId),a=String(m.awayId),hs=z.totals.get(h),as=z.totals.get(a);
-   for(const [k,other,venue,gf,ga,opponent,own,opp] of [[h,a,'H',m.homeScore,m.awayScore,m.away,hs,as],[a,h,'A',m.awayScore,m.homeScore,m.home,as,hs]]){
-    const result=fpInsightResult(gf,ga);pending.push({z,k,row:{id:eventId(m),date:Date.parse(m.date),venue,gf,ga,result,opponent:String(opponent||''),opponentId:other,band:fpInsightBand(own,opp)}});
+ // All profiles are evaluated before any result on the historical match day.
+ for(let i=0;i<verified.length;){const day=new Date(verified[i].date).toISOString().slice(0,10);let j=i+1;while(j<verified.length&&new Date(verified[j].date).toISOString().slice(0,10)===day)j++;const pending=[],profiles=new Map();
+  for(const m of verified.slice(i,j)){const y=season(m.date,id);let z=seasons.get(y);if(!z){z={records:new Map()};seasons.set(y,z);}
+   if(!profiles.has(y))profiles.set(y,fpInsightProfiles(z.records));const p=profiles.get(y);
+   const h=String(m.homeId),a=String(m.awayId);
+   for(const [k,other,venue,gf,ga,opponent] of [[h,a,'H',m.homeScore,m.awayScore,m.away],[a,h,'A',m.awayScore,m.homeScore,m.home]]){
+    const result=fpInsightResult(gf,ga);pending.push({z,k,row:{id:eventId(m),date:Date.parse(m.date),venue,gf,ga,result,opponent:String(opponent||''),opponentId:other,opponentProfile:p.get(other)?.[venue==='H'?'A':'H']||null}});
    }
   }
-  for(const {z,k,row} of pending){const list=z.records.get(k)||[];list.push(row);z.records.set(k,list);const total=z.totals.get(k)||{n:0,pts:0};total.n++;total.pts+=fpInsightPoints(row.result);z.totals.set(k,total);}
+  for(const {z,k,row} of pending){const list=z.records.get(k)||[];list.push(row);z.records.set(k,list);}
   i=j;
  }
  return seasons;
 }
-function fpInsightStats(rows){
- const n=rows.length,count=fn=>rows.reduce((a,r)=>a+Number(fn(r)),0),w=count(r=>r.result==='W'),d=count(r=>r.result==='D'),l=count(r=>r.result==='L');
- return {n,w,d,l,pts:3*w+d,scored:count(r=>r.gf>0),conceded:count(r=>r.ga>0),twoAgainst:count(r=>r.ga>=2),close:count(r=>Math.abs(r.gf-r.ga)<=1),noScore:count(r=>r.gf===0)};
+function fpInsightDistance(p,target,venue){
+ if(!p||!target)return Infinity;
+ const dimensions=[['ppg',.65],['recent',.85],['gf',.9],['ga',.9],...(venue?[['vppg',.8],['vgf',1.1],['vga',1.1]]:[])];
+ if(venue&&p.rank!==null&&target.rank!==null)dimensions.push(['rank',.35]);
+ let sum=0;for(const [k,limit] of dimensions){if(!Number.isFinite(p[k])||!Number.isFinite(target[k]))return Infinity;const d=Math.abs(p[k]-target[k])/limit;if(d>1)return Infinity;sum+=d*d;}
+ return Math.sqrt(sum/dimensions.length);
+}
+function fpInsightComparable(rows,target,venue){
+ const find=exact=>rows.filter(r=>!exact||r.venue===venue).map(r=>({r,d:fpInsightDistance(r.opponentProfile,target,exact)})).filter(x=>Number.isFinite(x.d)).sort((a,b)=>a.d-b.d||b.r.date-a.r.date).slice(0,8).map(x=>x.r);
+ const exact=find(true);if(exact.length>=4)return {rows:exact,exact:true};
+ const all=find(false);return all.length>=5?{rows:all,exact:false}:null;
+}
+function fpInsightPattern(rows){
+ const q=fpInsightStats(rows),n=q.n;
+ if(q.w/n>=.7)return 'won most of their games';
+ if(q.l/n>=.7)return 'lost most of their games';
+ if(q.d/n>=.5)return 'drawn at least half of their games';
+ if(q.w/n<=.2)return 'rarely won';
+ if((q.w+q.d)/n>=.8)return 'usually avoided defeat';
+ if(q.w/n>=.5)return 'won at least half of their games';
+ if(q.l/n>=.5)return 'lost at least half of their games';
+ return 'had mixed results';
 }
 function fpInsightEvidence(rows,label){const q=fpInsightStats(rows);return label+' · '+q.n+' matches · '+q.w+' wins, '+q.d+' draws, '+q.l+' losses';}
-function fpInsightCandidates(m,index,avg,now=Date.now()){
- const cutoff=Math.min(Date.parse(m.date),now);if(!Number.isFinite(cutoff)||!index)return [];
- const group=index.get(season(m.date,m.leagueId));if(!group)return [];
- // Strictly prior to kickoff, even for completed fixtures displayed later.
- const home=(group.records.get(String(m.homeId))||[]).filter(r=>r.date<cutoff),away=(group.records.get(String(m.awayId))||[]).filter(r=>r.date<cutoff);
- const sides=[{key:'H',name:String(m.home),all:home,venue:'H',place:'at home',opp:away},{key:'A',name:String(m.away),all:away,venue:'A',place:'away from home',opp:home}];
- const out=[],p=avg?.p,ranked=Array.isArray(p)?[...p].sort((a,b)=>b-a):[],close=ranked.length===3&&(ranked[0]<=.48||ranked[0]-ranked[1]<=.12),fav=Array.isArray(p)?(combinedOutcome(p)):null;
- function add(x,key,score,tone,text,rows,scope,evidenceExtra='',surprise=false){if(rows.length<4)return;out.push({side:x.key,key,tone,text,score:score+Math.min(rows.length,12)*.55+(close&&surprise?7:0)+(fav===x.key&&tone==='risk'?7:0)+(fav&&fav!=='D'&&fav!==x.key&&tone==='positive'&&surprise?7:0),sample:rows.length,evidence:fpInsightEvidence(rows,scope)+(evidenceExtra?' · '+evidenceExtra:''),asOf:cutoff});}
- const rate=(a,n)=>n?a/n:0,ratio=(n,d)=>d&&n/d;
- for(const x of sides){const name=x.name,vs=x.all.filter(r=>r.venue===x.venue),all=fpInsightStats(x.all),v=fpInsightStats(vs),op=fpInsightStats(x.opp),band=fpInsightBand(all,op);
-  // Opposition-pattern claims only use fixtures with known PRE-match relative season records.
-  if(band){const atVenue=vs.filter(r=>r.band===band),overall=x.all.filter(r=>r.band===band),sample=atVenue.length>=5?atVenue:overall.length>=6?overall:[],st=fpInsightStats(sample),loc=sample===atVenue?' '+x.place:' this season',label=sample===atVenue?x.place+' against '+band+' records':'this season against '+band+' records',against=band==='stronger'?'teams with better records at the time':band==='weaker'?'teams with weaker records at the time':'teams with similar records at the time';
-   if(st.n>=5){
-    if(ratio(st.w,st.n)>=.65||(band==='stronger'&&st.w>=3&&ratio(st.w,st.n)>=.5))add(x,'opposition',100,'positive',name+' have often beaten '+against+loc+'.',sample,label,'Strength assessed before each match',band==='stronger');
-    else if(ratio(st.l,st.n)>=.65)add(x,'opposition',96,'risk',name+' have often lost against '+against+loc+'.',sample,label,'Strength assessed before each match',band!=='stronger');
-    else if(band==='weaker'&&ratio(st.w,st.n)<=.4)add(x,'opposition',103,'risk',name+' have struggled to beat '+against+loc+'.',sample,label,'Strength assessed before each match',true);
-    else if(st.d>=3&&ratio(st.d,st.n)>=.45)add(x,'opposition',99,'neutral',name+' have frequently drawn against '+against+loc+'.',sample,label,'Strength assessed before each match',true);
-    else if(band==='stronger'&&ratio(st.w+st.d,st.n)>=.8)add(x,'opposition',98,'positive',name+' have usually avoided defeat against '+against+loc+'.',sample,label,'Strength assessed before each match',true);
-   }
+function fpInsightNarrative(m,index,avg,now=Date.now()){
+ const cutoff=Math.min(Date.parse(m.date),now),z=index.get(season(m.date,m.leagueId)),records=z?.records||new Map(),profiles=fpInsightProfiles(records,cutoff),get=(k)=>(records.get(String(k))||[]).filter(r=>r.date<cutoff),
+ h={name:String(m.home||'The home side'),venue:'H',rows:get(m.homeId),p:profiles.get(String(m.homeId))?.H},a={name:String(m.away||'The away side'),venue:'A',rows:get(m.awayId),p:profiles.get(String(m.awayId))?.A},sentences=[],evidence=[];
+ for(const [s,o] of [[h,a],[a,h]]){s.v=s.rows.filter(r=>r.venue===s.venue);s.q=fpInsightStats(s.v);s.compare=fpInsightComparable(s.rows,o.p,s.venue);}
+ const phrase=(s,o)=>s.name+' have '+fpInsightPattern(s.compare.rows)+' '+(s.compare.exact?(s.venue==='H'?'at home':'away'):'across venues')+' against teams with a record similar to '+o.name+'’s current '+(s.compare.exact?(o.venue==='H'?'home':'away')+' form':'season form');
+ if(h.compare&&a.compare)sentences.push(phrase(h,a)+', while '+phrase(a,h)+'.');
+ else if(h.compare||a.compare){const s=h.compare?h:a,o=s===h?a:h;sentences.push(phrase(s,o)+', although there are too few comparable games to judge how '+o.name+' respond to sides like '+s.name+'.');}
+ else if(h.q.n>=5&&a.q.n>=5){
+  const hp=h.q.pts/h.q.n,ap=a.q.pts/a.q.n,diff=hp-ap;
+  if(Math.abs(diff)>=.7){const s=diff>0?h:a,o=s===h?a:h;sentences.push(s.name+'’s '+(s===h?'home':'away')+' record is considerably stronger than '+o.name+'’s '+(o===h?'home':'away')+' record, though that comes from games against a mixture of opposition.');}
+  else sentences.push(h.name+'’s home record and '+a.name+'’s away record are relatively close, so neither has a clear advantage on that alone.');
+  evidence.push(fpInsightEvidence(h.v,h.name+' home record'),fpInsightEvidence(a.v,a.name+' away record'));
+ }else sentences.push('There is not yet enough verified season history to make a reliable like-for-like comparison between '+h.name+' and '+a.name+'.');
+ for(const [s,o] of [[h,a],[a,h]])if(s.compare)evidence.push(fpInsightEvidence(s.compare.rows,s.name+' vs opponents resembling '+o.name+' ('+(s.compare.exact?(s===h?'home':'away'):'all venues')+')'));
+ // Judge whether current results are flattered by the quality of opposition at the time, not by subsequent standings.
+ const schedule=[];
+ for(const [s,o] of [[h,a],[a,h]]){
+  if(!Number.isFinite(o.p?.ppg)||s.rows.length<5)continue;
+  const recent=s.rows.slice(-5);
+  for(const res of ['W','L']){
+   const relevant=recent.filter(r=>r.result===res),known=relevant.filter(r=>Number.isFinite(r.opponentProfile?.ppg));
+   if(relevant.length<3||known.length!==relevant.length)continue;
+   const match=known.filter(r=>res==='W'?r.opponentProfile.ppg<o.p.ppg-.45:r.opponentProfile.ppg>o.p.ppg+.45);
+   if(match.length/known.length<.75)continue;
+   schedule.push({text:res==='W'?s.name+'’s recent wins may flatter their prospects here, as most came against teams whose form at the time was poorer than '+o.name+'’s is now.':s.name+'’s recent defeats may make them look worse than they are in this matchup, as most came against teams in better form than '+o.name+' are now.',evidence:match.length+' of '+known.length+' recent '+(res==='W'?'wins':'defeats')+' came against opponents with '+(res==='W'?'poorer':'stronger')+' season records than '+o.name+' currently have.'});
   }
-  // Contextual season and venue evidence. No claims from a two- or three-match streak.
-  if(v.n>=5){
-   if(rate(v.w,v.n)>=.7)add(x,'venue',76,'positive',name+' have been strong '+x.place+' this season, winning most of their league games.',vs,x.place);
-   else if(rate(v.l,v.n)>=.65)add(x,'venue',82,'risk',name+' have struggled '+x.place+' this season, losing most of their league games.',vs,x.place);
-   else if(v.d>=3&&rate(v.d,v.n)>=.45)add(x,'venue',84,'neutral',name+' frequently draw '+x.place+' this season.',vs,x.place,'',true);
-   else if(rate(v.w+v.d,v.n)>=.85)add(x,'venue',75,'positive',name+' have been difficult to beat '+x.place+' this season.',vs,x.place);
-   if(rate(v.twoAgainst,v.n)>=.55)add(x,'defence',85,'risk',name+' have often conceded multiple goals '+x.place+'.',vs,x.place,v.twoAgainst+' games conceding two or more',true);
-   else if(rate(v.conceded,v.n)>=.85)add(x,'defence',81,'risk',name+' rarely keep a clean sheet '+x.place+'.',vs,x.place,v.n-v.conceded+' clean sheets',true);
-   else if(rate(v.n-v.conceded,v.n)>=.6)add(x,'defence',80,'positive',name+' have kept clean sheets in most games '+x.place+'.',vs,x.place,v.n-v.conceded+' clean sheets');
-   if(rate(v.noScore,v.n)>=.5)add(x,'attack',82,'risk',name+' have frequently failed to score '+x.place+'.',vs,x.place,v.noScore+' games without scoring',true);
-   else if(rate(v.scored,v.n)>=.85)add(x,'attack',71,'positive',name+' have found the net in nearly all their games '+x.place+'.',vs,x.place,v.scored+' games scoring');
-   if(v.n>=6&&rate(v.close,v.n)>=.83&&rate(v.w,v.n)<.6)add(x,'close',86,'neutral',name+' usually keep games close '+x.place+', with few decided by more than one goal.',vs,x.place,v.close+' games drawn or decided by one goal',true);
-  }
-  if(all.n>=7){
-   if(rate(all.l,all.n)>=.65&&v.n<5)add(x,'season',72,'risk',name+' have been poor in the league this season, losing most of their games.',x.all,'this season');
-   else if(rate(all.w,all.n)>=.7&&v.n<5)add(x,'season',72,'positive',name+' have been strong in the league this season, winning most of their games.',x.all,'this season');
-  }
-  const last=x.all.slice(-5),previous=x.all.slice(-10,-5),wins=last.filter(r=>r.result==='W'),weak=wins.filter(r=>r.band==='weaker'),strong=wins.filter(r=>r.band==='stronger');
-  if(last.length===5&&wins.length>=3&&weak.length>=3&&weak.length/wins.length>=.75)add(x,'schedule',95,'risk',name+' have won several recent games, but those wins have mostly been against teams with weaker records.',last,'last five league matches',weak.length+' wins against teams with weaker records before kickoff',true);
-  else if(last.length===5&&strong.length>=3)add(x,'schedule',96,'positive',name+' have recently beaten several teams that had better league records at the time.',last,'last five league matches',strong.length+' wins against teams with better records',true);
-  else if(last.length===5&&previous.length===5){const a=fpInsightStats(last),b=fpInsightStats(previous);if(a.pts-b.pts>=6&&a.w>=3)add(x,'trend',73,'positive',name+' have improved recently compared with their earlier league results.',x.all.slice(-10),'last ten league matches','Last five: '+a.pts+' points; preceding five: '+b.pts+' points');else if(b.pts-a.pts>=6&&a.l>=3)add(x,'trend',84,'risk',name+' have dropped off recently after a better run of league results.',x.all.slice(-10),'last ten league matches','Last five: '+a.pts+' points; preceding five: '+b.pts+' points',true);}
  }
- // Direct matchup contrasts require adequate evidence on both relevant venues.
- const hv=home.filter(r=>r.venue==='H'),av=away.filter(r=>r.venue==='A'),hs=fpInsightStats(hv),as=fpInsightStats(av);
- if(hs.n>=5&&as.n>=5){
-  const contrast=(text,tone,score,keys,extra='')=>out.push({side:'both',key:'matchup',tone,text,score:score+(close?8:0),sample:Math.min(hs.n,as.n),covers:keys,evidence:fpInsightEvidence(hv,'Home team at home')+'; '+fpInsightEvidence(av,'Away team away')+(extra?' · '+extra:''),asOf:cutoff});
-  if(hs.w/hs.n>=.7&&(as.w+as.d)/as.n>=.8&&as.d/as.n>=.3)contrast(m.home+' have been strong at home, but '+m.away+' have been difficult to beat on their travels.','neutral',109,['H|venue','A|venue']);
-  else if(as.w/as.n>=.7&&(hs.w+hs.d)/hs.n>=.8&&hs.d/hs.n>=.3)contrast(m.away+' have been strong away, but '+m.home+' have been difficult to beat at home.','neutral',109,['H|venue','A|venue']);
-  else if(hs.scored/hs.n>=.85&&as.conceded/as.n>=.85)contrast(m.home+' usually score at home, while '+m.away+' rarely keep an away clean sheet.','neutral',88,['H|attack','A|defence'],hs.scored+'/'+hs.n+' home games scoring; '+(as.n-as.conceded)+'/'+as.n+' away clean sheets');
-  else if(as.scored/as.n>=.85&&hs.conceded/hs.n>=.85)contrast(m.away+' usually score away, while '+m.home+' rarely keep a home clean sheet.','neutral',88,['A|attack','H|defence'],as.scored+'/'+as.n+' away games scoring; '+(hs.n-hs.conceded)+'/'+hs.n+' home clean sheets');
+ // Assess direct scoring/defence interactions and favour meaningful counterpoints.
+ const interactions=[];
+ for(const [s,o] of [[h,a],[a,h]]){
+  if(s.q.n<5||o.q.n<5)continue;
+  const score=s.q.scored/s.q.n,concede=o.q.conceded/o.q.n,sv=s===h?'at home':'away',ov=o===h?'at home':'away';
+  let t='',priority=0;
+  if(score>=.8&&concede<=.4){t=s.name+'’s usual scoring threat '+sv+' meets a '+o.name+' side that has kept opponents out regularly '+ov+', which makes that attacking advantage less clear.';priority=3;}
+  else if(score<=.5&&concede>=.8){t=o.name+'’s habit of conceding '+ov+' may be less costly here because '+s.name+' have often failed to score '+sv+'.';priority=3;}
+  else if(score>=.8&&concede>=.8){t=s.name+'’s regular scoring '+sv+' is reinforced by '+o.name+'’s tendency to concede '+ov+'.';priority=2;}
+  else if(score<=.5&&concede<=.4){t=s.name+'’s scoring difficulties '+sv+' are compounded by '+o.name+'’s strong defensive record '+ov+'.';priority=2;}
+  if(t)interactions.push({text:t,priority,evidence:s.name+' scored in '+s.q.scored+'/'+s.q.n+' '+(s===h?'home':'away')+' games; '+o.name+' conceded in '+o.q.conceded+'/'+o.q.n+' '+(o===h?'home':'away')+' games.'});
  }
- // Rank the most specific counterpoints first, without repeating the same observation.
- out.sort((a,b)=>b.score-a.score||a.side.localeCompare(b.side)||a.key.localeCompare(b.key));
- const picked=[],seen=new Set();for(const n of out){const key=n.side+'|'+n.key;if(seen.has(key)||(n.covers||[]).some(k=>seen.has(k)))continue;seen.add(key);for(const k of n.covers||[])seen.add(k);picked.push(n);}
- if(picked.length>2&&picked[0].side===picked[1].side){const different=picked.findIndex((n,i)=>i>1&&n.side!==picked[0].side&&n.score>=picked[1].score-15);if(different>1)picked.splice(1,0,picked.splice(different,1)[0]);}
- return picked.slice(0,5);
+ interactions.sort((x,y)=>y.priority-x.priority);
+ if(interactions.length){sentences.push(interactions[0].text);evidence.push(interactions[0].evidence);}
+ for(const [i,s] of schedule.slice(0,2).entries()){sentences.push((i===0&&sentences.length>1?'Recent opposition also matters. ':i===1?'Conversely, ':'')+s.text);evidence.push(s.evidence);}
+ if(interactions.length>1){sentences.push('At the other end, '+interactions[1].text);evidence.push(interactions[1].evidence);}
+ if(!h.compare&&!a.compare&&Math.min(h.q.n,a.q.n)>=5)sentences.push('There are too few games against closely comparable opponents to establish a stronger matchup-specific pattern.');
+ return {sentences,evidence,previewCount:sentences[0].length<130?Math.min(2,sentences.length):1,asOf:cutoff,comparables:[h.compare,a.compare].map(c=>c?{n:c.rows.length,exact:c.exact}:null)};
 }
 function fpInsightIndexFor(id){
  const old=fpInsightIndexCache.get(id);if(old?.epoch===fpInsightEpoch)return old.index;
@@ -5248,34 +5270,32 @@ function fpInsightRefreshVisible(){
  const matches=new Map((state.matches||[]).map(m=>[eventId(m),m]));for(const card of document.querySelectorAll('.dual-fixture[data-dual-card]')){const m=matches.get(card.dataset.dualCard),panel=card.querySelector('.fp-insights');if(!m||!panel)continue;const pair=recordedPair(m),open=panel.querySelector('details')?.open;if(open)fpInsightOpened.set(eventId(m),true);panel.outerHTML=fpInsightPanel(m,pair.average);}
 }
 function fpInsightPanel(m,avg,index=null){
- const data=index||fpInsightIndexFor(m.leagueId),notes=fpInsightCandidates(m,data,avg),id=eventId(m),group=data.get(season(m.date,m.leagueId)),cutoff=Math.min(Date.parse(m.date),Date.now()),count=k=>(group?.records.get(String(k))||[]).filter(r=>r.date<cutoff).length;
- const row=n=>'<div class="fp-insight-note" data-insight-tone="'+n.tone+'"><i aria-hidden="true"></i><span>'+esc(n.text)+'</span></div>';
- const evidence=notes.map(n=>'<div><strong>'+esc(n.side==='H'?m.home:n.side==='A'?m.away:'Match-up')+'</strong> · '+esc(n.evidence)+'</div>').join('');
- return '<section class="fp-insights"><div class="fp-insight-title">Match insights</div>'+(notes.length?notes.slice(0,2).map(row).join('')+'<details class="fp-insight-more" data-insight-key="'+esc(id)+'" '+(fpInsightOpened.get(id)?'open':'')+'><summary><span>'+(notes.length>2?'More insights':'Evidence')+'</span><span class="fp-insight-chevron" aria-hidden="true">⌄</span></summary><div class="fp-insight-body">'+notes.slice(2).map(row).join('')+(notes.length>2?'<details class="fp-insight-evidence"><summary>View evidence</summary><div class="fp-evidence-list">'+evidence+'</div></details>':'<div class="fp-evidence-list">'+evidence+'</div>')+'<div class="fp-insight-method">Available verified season results before kickoff. Opponent comparisons use records from before each match day.</div></div></details>':'<div class="fp-insight-empty">'+(Math.min(count(m.homeId),count(m.awayId))<5?'Not enough verified season history for reliable insights.':'No standout pattern in the available season results.')+'</div>')+'</section>';
+ const data=index||fpInsightIndexFor(m.leagueId),n=fpInsightNarrative(m,data,avg),id=eventId(m),open=!!fpInsightOpened.get(id),lead=n.sentences.slice(0,n.previewCount).join(' '),rest=n.sentences.slice(n.previewCount).join(' ');
+ const evidence=n.evidence.map(e=>'<div>'+esc(e)+'</div>').join('');
+ return '<section class="fp-insights'+(open?' fp-insight-expanded':'')+'"><div class="fp-insight-title">Match insights</div><p class="fp-insight-text">'+esc(lead)+(rest?' <span class="fp-insight-continuation">'+esc(rest)+'</span>':'')+'</p>'+(rest||evidence?'<details class="fp-insight-more" data-insight-key="'+esc(id)+'" '+(open?'open':'')+'><summary><span class="fp-insight-closed">'+(rest?'Read full analysis':'View evidence')+'</span><span class="fp-insight-open">'+(rest?'Show less':'Hide evidence')+'</span><span class="fp-insight-chevron" aria-hidden="true">⌄</span></summary><div class="fp-insight-body">'+(evidence?(rest?'<details class="fp-insight-evidence"><summary>View supporting results</summary><div class="fp-evidence-list">'+evidence+'</div></details>':'<div class="fp-evidence-list">'+evidence+'</div>'):'')+'<div class="fp-insight-method">Verified season results before kickoff. Similar opponents are matched on their pre-match season form, recent results and scoring record; venue comparisons also use their home or away results and relative venue form position where available.</div></div></details>':'')+'</section>';
 }
-document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.fp-insight-more[data-insight-key]'))return;fpInsightOpened.set(d.dataset.insightKey,d.open);if(fpInsightOpened.size>500)fpInsightOpened.delete(fpInsightOpened.keys().next().value);},true);
-
-function fpCombinedPerformance(m,r,expanded=false){
- const sides=[{side:'home',name:m.home,label:'Home performance',t:r?.performance?.home,recent:r?.hh,color:'#c69bff'},{side:'away',name:m.away,label:'Away performance',t:r?.performance?.away,recent:r?.ah,color:'#80b7ff'}].map(x=>{
-  const h=(x.t?.history||[]).filter(v=>Number.isFinite(v)&&v>=0&&v<=10).slice(-5),current=Number.isFinite(x.t?.value)&&x.t.value>=0&&x.t.value<=10?x.t.value:null,avg=h.length?h.reduce((a,b)=>a+b,0)/h.length:null,delta=h.length&&current!==null?Number(current.toFixed(1))-Number(h.at(-1).toFixed(1)):null;
-  return {...x,h,current,avg,delta};
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches?.('.fp-insight-more[data-insight-key]'))return;fpInsightOpened.set(d.dataset.insightKey,d.open);d.closest('.fp-insights')?.classList.toggle('fp-insight-expanded',d.open);if(fpInsightOpened.size>500)fpInsightOpened.delete(fpInsightOpened.keys().next().value);},true);
+function fpCombinedPerformance(m,r){
+ const sides=[{side:'home',name:m.home,label:'Home performance',t:r?.performance?.home,color:'#c69bff'},{side:'away',name:m.away,label:'Away performance',t:r?.performance?.away,color:'#80b7ff'}].map(x=>{
+  const h=(x.t?.history||[]).filter(v=>Number.isFinite(v)&&v>=0&&v<=10).slice(-5),current=Number.isFinite(x.t?.value)&&x.t.value>=0&&x.t.value<=10?x.t.value:null,avg=h.length?h.reduce((a,b)=>a+b,0)/h.length:null,delta=h.length&&current!==null?Number(current.toFixed(1))-Number(h.at(-1).toFixed(1)):null;return {...x,h,current,avg,delta};
  });
- const W=360,H=expanded?178:145,left=27,right=350,top=12,bottom=H-25,X=i=>left+8+i*57.5,Y=v=>bottom-(bottom-top)*v/10,lastX=X(4),curX=X(5),boundary=(lastX+curX)/2;
+ const X=i=>28+60*i,Y=v=>86-8*v;
  const title=sides.map(s=>s.name+' '+s.label+': '+(s.current===null?'not available':dualNum(s.current,2)+' out of 10')+(s.avg!==null?', last '+s.h.length+' venue games average '+dualNum(s.avg,2):'')).join('; ');
- const team=s=>'<div class="fp-perf-team '+s.side+'"><div class="fp-perf-name"><i></i><strong>'+esc(s.name)+'</strong></div><div class="fp-perf-venue">'+s.label+'</div><div class="fp-perf-rating"><strong>'+dualNum(s.current,1)+'</strong><span>'+(Number.isInteger(s.t?.venueRank)?fpOrdinal(s.t.venueRank):'—')+'</span></div></div>';
- const footer=s=>'<div class="fp-perf-foot '+s.side+'"><div class="fp-perf-avg"><span>'+(s.h.length||5)+'G avg <b>'+dualNum(s.avg,1)+'</b></span><span>Joint '+(Number.isInteger(s.t?.jointRank)?fpOrdinal(s.t.jointRank)+' · ':'')+'<b>'+dualNum(s.t?.jointValue,1)+'</b></span></div>'+(s.delta!==null&&Math.abs(s.delta)>=.05?'<div class="fp-perf-change" title="Current rating minus the rating immediately after the last venue match; other league results can move this position">League movement <b>'+(s.delta>0?'+':'')+s.delta.toFixed(1)+'</b></div>':s.current!==null&&!s.h.length?'<div class="fp-perf-change">No venue matches yet</div>':'')+(expanded?'':'<div class="fp-perf-recent" title="Last five league results, all venues">'+dualRecent(s.recent)+'</div>')+'</div>';
- const grids=[0,2,4,6,8,10].map(v=>'<line x1="'+left+'" x2="'+right+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#41485c" stroke-opacity="'+(v===0?.85:.48)+'" stroke-width=".7"/><text x="'+(left-7)+'" y="'+(Y(v)+3)+'" text-anchor="end" fill="#9ca6ba" font-size="9">'+v+'</text>').join('');
- const averages=sides.filter(s=>s.avg!==null).map(s=>'<line x1="'+X(0)+'" x2="'+lastX+'" y1="'+Y(s.avg)+'" y2="'+Y(s.avg)+'" stroke="'+s.color+'" stroke-opacity=".45" stroke-width="1" stroke-dasharray="'+(s.side==='home'?'3 4':'6 3')+'"><title>'+esc(s.name)+' last '+s.h.length+' venue games average '+dualNum(s.avg,2)+'</title></line>').join('');
- const paths=[...sides].reverse().map(s=>{const pts=s.h.map((v,i)=>[X(5-s.h.length+i),Y(v)]),last=pts.at(-1),now=s.current!==null?Y(s.current):null,stroke=s.side==='away'?2.4:2.2;
-  const point=(x,y,radius,current=false,desc='')=>s.side==='away'?'<rect '+(current?'data-current-rating="'+s.current+'" data-series="away" ':'')+'x="'+(x-radius)+'" y="'+(y-radius)+'" width="'+(2*radius)+'" height="'+(2*radius)+'" transform="rotate(45 '+x+' '+y+')" rx=".8" fill="'+(current?'#202635':s.color)+'" stroke="'+s.color+'" stroke-width="'+(current?1.8:.7)+'"><title>'+esc(desc)+'</title></rect>':'<circle '+(current?'data-current-rating="'+s.current+'" data-series="home" ':'')+'cx="'+x+'" cy="'+y+'" r="'+radius+'" fill="'+(current?'#202635':s.color)+'" stroke="'+s.color+'" stroke-width="'+(current?1.8:.6)+'"><title>'+esc(desc)+'</title></circle>';
-  return (pts.length>1?'<polyline points="'+pts.map(q=>q.join(',')).join(' ')+'" fill="none" stroke="'+s.color+'" stroke-width="'+stroke+'" stroke-linecap="round" stroke-linejoin="round"/>':'')+pts.map((q,i)=>point(q[0],q[1],s.side==='away'?2.5:2,false,s.name+' · '+dualNum(s.h[i],2))).join('')+(now!==null?(last?'<line x1="'+last[0]+'" x2="'+curX+'" y1="'+last[1]+'" y2="'+now+'" stroke="'+s.color+'" stroke-opacity=".8" stroke-width="'+stroke+'" stroke-dasharray="4 3" stroke-linecap="round"/>':'')+point(curX,now,s.side==='away'?4:3.1,true,s.name+' current '+dualNum(s.current,2)+(s.delta!==null?' · since last venue match '+(s.delta>0?'+':'')+s.delta.toFixed(1):'')):'');
+ const team=s=>'<div class="fp-perf-team '+s.side+'"><div class="fp-perf-teamline"><strong class="fp-perf-name">'+esc(s.name)+'</strong><strong class="fp-perf-rating">'+dualNum(s.current,1)+'</strong></div><div class="fp-perf-venue">'+(s.side==='home'?s.label+' · '+(Number.isInteger(s.t?.venueRank)?fpOrdinal(s.t.venueRank):'—'):(Number.isInteger(s.t?.venueRank)?fpOrdinal(s.t.venueRank):'—')+' · '+s.label)+'</div></div>';
+ const footer=s=>'<div class="fp-perf-foot '+s.side+'"><div class="fp-perf-meta"><span class="fp-perf-avg">'+(s.h.length||5)+'G avg <b>'+dualNum(s.avg,1)+'</b></span><span class="fp-perf-joint" title="Joint position: '+(Number.isInteger(s.t?.jointRank)?fpOrdinal(s.t.jointRank):'not available')+'">Joint <b>'+dualNum(s.t?.jointValue,1)+'</b></span></div>'+(s.delta!==null&&Math.abs(s.delta)>=.05?'<div class="fp-perf-change" title="Change in position since the last venue match, driven by other league results">League movement <b>'+(s.delta>0?'+':'')+s.delta.toFixed(1)+'</b></div>':s.current!==null&&!s.h.length?'<div class="fp-perf-change">No venue matches yet</div>':'')+'</div>';
+ const grids=[0,2,4,6,8,10].map(v=>'<line x1="24" x2="339" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#404657" stroke-opacity="'+(v===0?.85:.6)+'" stroke-width=".65"/><text x="17" y="'+(Y(v)+3)+'" text-anchor="end" fill="#9ca6ba" font-size="8.5">'+v+'</text>').join('');
+ const averages=sides.filter(s=>s.avg!==null).map(s=>'<line x1="'+X(0)+'" x2="'+X(4)+'" y1="'+Y(s.avg)+'" y2="'+Y(s.avg)+'" stroke="'+s.color+'" stroke-opacity=".48" stroke-width=".85" stroke-dasharray="'+(s.side==='home'?'3 3':'5 3')+'"><title>'+esc(s.name)+' last '+s.h.length+' venue games average '+dualNum(s.avg,2)+'</title></line>').join('');
+ const paths=[...sides].reverse().map(s=>{const pts=s.h.map((v,i)=>[X(5-s.h.length+i),Y(v)]),last=pts.at(-1),now=s.current!==null?Y(s.current):null;
+ return (pts.length>1?'<polyline points="'+pts.map(q=>q.join(',')).join(' ')+'" fill="none" stroke="'+s.color+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>':'')+pts.map((q,i)=>'<circle cx="'+q[0]+'" cy="'+q[1]+'" r="1.8" fill="'+s.color+'"><title>'+esc(s.name)+' · '+dualNum(s.h[i],2)+'</title></circle>').join('')+(now!==null?(last?'<line x1="'+last[0]+'" x2="'+X(5)+'" y1="'+last[1]+'" y2="'+now+'" stroke="'+s.color+'" stroke-opacity=".9" stroke-width="1.7" stroke-dasharray="3 3" stroke-linecap="round"/>':'')+'<circle data-current-rating="'+s.current+'" data-series="'+s.side+'" cx="'+X(5)+'" cy="'+now+'" r="'+(s.side==='home'?2.6:3.4)+'" fill="#242a39" stroke="'+s.color+'" stroke-width="1.45"><title>'+esc(s.name)+' current '+dualNum(s.current,2)+'</title></circle>':'');
  }).join('');
- const graph=sides.some(s=>s.h.length||s.current!==null)?'<svg class="fp-compare-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(title)+'"><rect x="'+left+'" y="'+top+'" width="'+(right-left)+'" height="'+(bottom-top)+'" rx="5" fill="#1b202e"/><rect x="'+boundary+'" y="'+top+'" width="'+(right-boundary)+'" height="'+(bottom-top)+'" rx="3" fill="#ffffff" opacity=".035"/>'+grids+'<line x1="'+boundary+'" x2="'+boundary+'" y1="'+top+'" y2="'+bottom+'" stroke="#626b80" stroke-width=".8" stroke-dasharray="3 4"/>'+averages+paths+['−4','−3','−2','−1','Last','Current'].map((t,i)=>'<text x="'+X(i)+'" y="'+(H-8)+'" fill="'+(i===5?'#d8dfed':'#929caf')+'" font-size="9" text-anchor="middle">'+t+'</text>').join('')+'</svg>':'<div class="dual-empty">No performance history</div>';
- return '<div class="dual-panel fp-compare-perf '+(expanded?'fp-compare-expanded':'')+'"><div class="fp-perf-head">'+sides.map(team).join('')+'</div>'+graph+'<div class="fp-perf-bottom">'+sides.map(footer).join('')+'</div>'+((expanded&&sides.some(x=>x.t?.details?.length))?'<details class="fp-perf-matches"><summary>Match-by-match ratings</summary>'+sides.map(s=>'<div class="fp-perf-matchlist"><strong>'+esc(s.name)+' · '+s.label+'</strong>'+(s.t?.details||[]).slice(-5).reverse().map(x=>dualLine(esc(x.opponent)+' · '+esc(x.score),dualNum(x.before,1)+' → '+dualNum(x.value,1))).join('')+'</div>').join('')+'</details>':'')+'</div>';
+ const graph=sides.some(s=>s.h.length||s.current!==null)?'<svg class="fp-compare-svg" viewBox="0 0 350 106" role="img" aria-label="'+esc(title)+'">'+grids+averages+paths+['−4','−3','−2','−1','Last','Current'].map((t,i)=>'<text x="'+X(i)+'" y="99" fill="'+(i===5?'#d8dfed':'#929caf')+'" font-size="8.5" text-anchor="middle">'+t+'</text>').join('')+'</svg>':'<div class="dual-empty">No performance history</div>';
+ return '<div class="dual-panel fp-compare-perf"><div class="fp-perf-head">'+sides.map(team).join('')+'</div>'+graph+'<div class="fp-perf-bottom">'+sides.map(footer).join('')+'</div></div>';
 }
-
-
-function expandedPerformance(m,r){return `<section class="fixSection"><h3>Performance history</h3>${fpCombinedPerformance(m,r,true)}</section>`;}
+function expandedPerformance(m,r){
+ const sides=[{name:m.home,label:'Home performance',t:r?.performance?.home},{name:m.away,label:'Away performance',t:r?.performance?.away}];
+ if(!sides.some(s=>s.t?.details?.length))return '';
+ return '<details class="fp-perf-matches"><summary>Match-by-match performance ratings</summary>'+sides.map(s=>'<div class="fp-perf-matchlist"><strong>'+esc(s.name)+' · '+s.label+'</strong>'+(s.t?.details||[]).slice(-5).reverse().map(x=>dualLine(esc(x.opponent)+' · '+esc(x.score),dualNum(x.before,1)+' → '+dualNum(x.value,1))).join('')+'</div>').join('')+'</details>';
+}
 function yourSelectHTML(m,r){const started=isFinished(m)||isLive(m)||Date.parse(m.date)<=Date.now();if(started&&!r.selectionConfig)return dualLine('Recorded selection',m.selection===r.pred?'SELECT':'NO SELECT')+'<div class="dual-sub">Recorded before this audit · original rules retained</div>';const c=started?r.selectionConfig:choice(m.leagueId),p=r.p?.[['H','D','A'].indexOf(r.pred)],yes=(ok,label,value)=>dualLine(label,`<span style="color:${ok?'#61e7b1':'#f7bf68'}">${ok?'✓':'✕'} ${value}</span>`);return yes(Number.isFinite(p)&&p*100>=c.win,'Win probability',aiPct(p)+' / '+c.win+'%')+yes(r.confidence>=c.confidence,'Confidence',dualNum(r.confidence,1)+' / '+c.confidence)+yes(!r.buster&&!r.suggestion,'Buster',r.buster||r.suggestion?'Flagged':'Clear')+yes(r.p?.[1]*100<c.draw,'Draw risk',aiPct(r.p?.[1])+' / '+c.draw+'%')+yes(!!r.hp&&!!r.gp,'Current-season evidence',r.hp&&r.gp?'Available':'Insufficient')+yes(!c.warnAll||!r.warnings,'Warnings',c.warnAll?(r.warnings?'Flagged':'Clear'):'Unchecked by configuration')+yes(r.pred!=='D','Win outcome',r.pred==='D'?'Draw':'Win')+(started?dualLine('Recorded selection',m.selection===r.pred?'SELECT':'NO SELECT'):yes(fpLeagueSelectAllowed(m.leagueId),'League gate',fpLeagueSelectAllowed(m.leagueId)?'On':'Off'));}
 function eloChart(r){const h=r.H.history||[],a=r.A.history||[],values=[...h,...a];if(!values.length)return '<div class="dual-sub">No rating history</div>';const min=Math.floor((Math.min(...values)-20)/50)*50,max=Math.ceil((Math.max(...values)+20)/50)*50,step=Math.max(50,Math.ceil((max-min)/4/50)*50),n=Math.ceil((max-min)/step),upper=min+n*step,Y=v=>112-(v-min)/(upper-min)*100,X=(i,l)=>l===1?172:40+i*264/(l-1);return `<svg viewBox="0 0 320 125" class="dual-perf-svg" role="img" aria-label="Independent Elo team ratings">${Array.from({length:n+1},(_,i)=>min+i*step).map(v=>`<text x="33" y="${Y(v)+3}" font-size="10" text-anchor="end" fill="#aab1c4">${v}</text><line x1="39" x2="308" y1="${Y(v)}" y2="${Y(v)}" stroke="#454b5c" stroke-width=".6" stroke-dasharray="3 3"/>`).join('')}${[[h,'#c69bff'],[a,'#80b7ff']].map(([v,c])=>`<polyline points="${v.map((x,i)=>X(i,v.length)+','+Y(x)).join(' ')}" stroke="${c}" stroke-width="1.8" fill="none"/>${v.map((x,i)=>`<circle cx="${X(i,v.length)}" cy="${Y(x)}" r="2" fill="${c}"/>`).join('')}`).join('')}</svg>`;}
 function aiExpanded(m,r){if(!r)return '<div class="fixBreak">Insufficient verified history for an independent forecast.</div>';const record=aiCalibrations[m.leagueId],checks=aiChecks(r,r.rule),sec=(n,html)=>`<section class="fixSection"><h3>${n}</h3>${html}</section>`,f=dualNum,passText=(v,n)=>`<span style="color:${v?'#61e7b1':'#f7bf68'}">${v?'✓':'✕'} ${n}</span>`,pair=r.reliability||[],avg=pair.length===2&&pair.every(x=>x.n)?pair.reduce((n,x)=>n+x.correct/x.n,0)/2:null;
@@ -5348,49 +5368,43 @@ const dualCSS=document.createElement('style');dualCSS.textContent=`
 .dual-calc-table{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(4,minmax(0,45px));gap:3px;align-items:center;font-size:12px}.dual-calc-table>span{min-height:23px;display:flex;align-items:center;justify-content:flex-end;overflow-wrap:anywhere}.dual-calc-table>span:nth-child(5n+1){justify-content:flex-start}.dual-calc-table>span:nth-last-child(-n+5){color:#61e7b1;border-top:1px solid #454b5c}.dual-empty{min-height:40px;display:grid;place-items:center;text-align:center;color:#aab1c4;font-size:12px}.dual-test{display:flex;flex-direction:column;gap:3px;border-radius:7px;padding:8px;background:#252b3b;color:#e8edf5}
 @media(max-width:370px){.dual-fixture{padding:8px!important}.dual-grid{gap:5px}.dual-panel{padding:6px}.dual-line{font-size:11px}.dual-probs{font-size:10px!important}.dual-badge{font-size:9px!important;padding:2px 3px}.dual-pred>span{font-size:15px}}
 
-.fp-compare-perf{padding:9px 9px 7px!important;gap:5px!important;background:#242a39!important}
+.fp-compare-perf{padding:7px 8px 6px!important;gap:0!important;background:#242a39!important}
 .fp-perf-head,.fp-perf-bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px;align-items:start}
-.fp-perf-team,.fp-perf-foot{min-width:0;display:flex;flex-direction:column;gap:3px}
-.fp-perf-team.away,.fp-perf-foot.away{text-align:right;align-items:flex-end}
-.fp-perf-team.home,.fp-perf-foot.home{--team:#c69bff}.fp-perf-team.away,.fp-perf-foot.away{--team:#80b7ff}
-.fp-perf-name{display:flex;align-items:center;gap:5px;min-width:0;color:var(--team);font-size:13px;line-height:1.3}
-.fp-perf-name i{width:7px;height:7px;background:var(--team);border-radius:50%;flex-shrink:0}
-.fp-perf-team.away .fp-perf-name{flex-direction:row-reverse;justify-content:flex-end}
-.fp-perf-team.away .fp-perf-name i{border-radius:1px;transform:rotate(45deg)}
-.fp-perf-name strong{font-weight:600;overflow-wrap:anywhere}
-.fp-perf-venue{font-size:11px;color:#aab1c4;line-height:1.25}
-.fp-perf-rating{display:flex;align-items:baseline;gap:6px;line-height:1.1}
-.fp-perf-rating strong{font-size:22px;font-weight:600;color:var(--team);font-variant-numeric:tabular-nums}
-.fp-perf-rating span{color:#aab1c4;font-size:11px;white-space:nowrap}
-.fp-perf-team.away .fp-perf-rating{flex-direction:row-reverse}
-.fp-compare-svg{display:block;width:100%;height:auto;max-height:166px;overflow:visible}
-.fp-compare-expanded .fp-compare-svg{max-height:210px}
-.fp-compare-svg text{font-family:inherit;font-size:9px}
-.fp-perf-avg{font-size:11px;line-height:1.35;color:#aab1c4;display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center}
-.fp-perf-avg span{white-space:nowrap}.fp-perf-avg b{font-weight:500;color:var(--team)}
-.fp-perf-foot.away .fp-perf-avg{justify-content:flex-end}
-.fp-perf-change{font-size:11px;color:#aab1c4;line-height:1.25}.fp-perf-change b{font-weight:500;color:var(--team)}
-.fp-perf-recent .dual-form{justify-content:flex-start;margin:1px 0 0}
-.fp-perf-foot.away .dual-form{justify-content:flex-end}
-.fp-perf-matches{margin:3px 0 0!important;padding:5px 0 0!important;border:0!important;border-top:1px solid #35394b!important;background:transparent!important}
-.fp-perf-matches>summary{font-size:12px;color:#aab1c4}
-.fp-perf-matchlist{padding:5px 0}.fp-perf-matchlist>strong{font-weight:500;font-size:12px}
-.fp-insights{border:1px solid #35394b;border-radius:8px;background:#222836;padding:9px 10px;display:flex;flex-direction:column;gap:6px}
-.fp-insight-title{font-weight:600;color:#eef1f7;font-size:13px;line-height:1.25}
-.fp-insight-note{display:grid;grid-template-columns:7px minmax(0,1fr);align-items:start;gap:7px;font-size:12px;line-height:1.4;color:#dce2ed}
-.fp-insight-note i{margin-top:5px;border-radius:50%;width:6px;height:6px;background:#9aa6ba;display:block}
-.fp-insight-note[data-insight-tone="positive"] i{background:#61e7b1}
-.fp-insight-note[data-insight-tone="risk"] i{background:#f7bf68}
-.fp-insight-more,.fp-insight-evidence{padding:0!important;margin:0!important;border:0!important;background:transparent!important}
-.fp-insight-more>summary{display:flex;align-items:center;justify-content:space-between;gap:5px;border-top:1px solid #35394b;min-height:26px;margin-top:2px;padding:5px 0 0!important;color:#aab1c4;font-size:12px!important;font-weight:500!important;list-style:none;cursor:pointer}
+.fp-perf-team,.fp-perf-foot{min-width:0;display:flex;flex-direction:column;gap:2px}
+.fp-perf-team.home,.fp-perf-foot.home{--team:#c69bff}.fp-perf-team.away,.fp-perf-foot.away{--team:#80b7ff;text-align:right}
+.fp-perf-teamline{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:17px}
+.fp-perf-team.away .fp-perf-teamline{flex-direction:row-reverse}
+.fp-perf-name{font-size:12px;font-weight:650;line-height:1.15;color:var(--team);min-width:0;overflow-wrap:anywhere}
+.fp-perf-rating{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;color:var(--team);flex-shrink:0}
+.fp-perf-venue{font-size:10px;line-height:1.25;color:#aab3c7;white-space:normal}
+.fp-compare-svg{display:block;width:100%;height:auto;max-height:126px;overflow:visible;margin:2px 0 0}
+.fp-perf-bottom{border-top:1px solid #41485a;padding-top:5px;margin-top:0}
+.fp-perf-meta{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;font-size:10px;line-height:1.25;color:#abb4c8;font-variant-numeric:tabular-nums}
+.fp-perf-foot.away .fp-perf-meta{flex-direction:row-reverse;justify-content:flex-start}
+.fp-perf-foot.home .fp-perf-joint:before{content:'·';margin-right:4px;color:#8791a7}
+.fp-perf-foot.away .fp-perf-joint:after{content:'·';margin-left:4px;color:#8791a7}
+.fp-perf-meta b{color:#e5e9f2;font-weight:600}
+.fp-perf-change{font-size:9px;line-height:1.25;color:#a8b2c6}
+.fp-perf-change b{font-weight:600;color:#dae0ec}
+.fp-perf-matches{padding:8px 10px;background:#242a39;border:1px solid #343b4b;border-radius:8px;margin-bottom:7px}
+.fp-perf-matches summary{font-size:11px;font-weight:600;color:#c8d0df;cursor:pointer}
+.fp-perf-matchlist{border-top:1px solid #41485a;margin-top:7px;padding-top:6px;font-size:11px;color:#c8d0df}
+.fp-insights{background:#242a39;border:1px solid #353d50;border-radius:8px;padding:9px 10px;margin-top:0;min-width:0}
+.fp-insight-title{font-size:12px;font-weight:650;color:#e6ebf4;line-height:1.25;margin-bottom:4px}
+.fp-insight-text{margin:0;font-size:11.5px;line-height:1.5;color:#c9d1e1;overflow-wrap:anywhere}
+.fp-insight-continuation,.fp-insight-open{display:none}
+.fp-insight-expanded .fp-insight-continuation,.fp-insight-expanded .fp-insight-open{display:inline}
+.fp-insight-expanded .fp-insight-closed{display:none}
+.fp-insight-more{margin-top:6px}
+.fp-insight-more>summary{font-size:10.5px;color:#b8c6e1;font-weight:600;list-style:none;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
 .fp-insight-more>summary::-webkit-details-marker{display:none}
-.fp-insight-chevron{font-size:15px;color:#929caf}.fp-insight-more[open] .fp-insight-chevron{transform:rotate(180deg)}
-.fp-insight-body{display:flex;flex-direction:column;gap:6px;padding-top:5px}
-.fp-insight-evidence>summary{font-size:11px!important;color:#aab1c4;margin-top:4px}
-.fp-evidence-list{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#aab1c4;line-height:1.4}
-.fp-evidence-list strong{font-weight:500;color:#dce2ed}
-.fp-insight-method,.fp-insight-empty{font-size:11px;color:#aab1c4;line-height:1.35}
-@media(max-width:370px){.fp-compare-perf{padding:7px!important}.fp-perf-head,.fp-perf-bottom{column-gap:7px}.fp-perf-rating strong{font-size:20px}.fp-perf-avg{gap:2px 5px}.fp-insights{padding:8px}.fp-perf-name{font-size:12px}}
+.fp-insight-chevron{font-size:14px;line-height:1}
+.fp-insight-more[open] .fp-insight-chevron{transform:rotate(180deg)}
+.fp-insight-body{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+.fp-insight-evidence>summary{font-size:10.5px;cursor:pointer;color:#aab1c4}
+.fp-evidence-list{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:#aab1c4;line-height:1.4;padding-top:4px}
+.fp-insight-method{font-size:10px;color:#aab1c4;line-height:1.35}
+@media(max-width:370px){.fp-compare-perf{padding:6px!important}.fp-perf-head,.fp-perf-bottom{column-gap:8px}.fp-perf-meta{gap:3px}.fp-perf-name{font-size:11px}.fp-insights{padding:8px}}
 
 `;document.head.append(dualCSS);
 // Preserve provenance and independent probabilities through accumulator and tracker.
