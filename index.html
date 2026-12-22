@@ -1015,10 +1015,14 @@ const LEAGUES={
  "gua.1": "Guatemalan Liga Nacional",
  "arg.2": "Argentine Primera Nacional",
  "hon.1": "Honduran Liga Nacional",
- "ger.2": "German Bundesliga 2"
+ "ger.2": "German Bundesliga 2",
+ "sco.1": "Scottish Premiership",
+ "ned.2": "Dutch Eerste Divisie",
+ "usa.usl.1": "USL Championship",
+ "par.1": "Paraguayan Primera División"
 };
-const FP_RETIRED_LEAGUES={"uefa.champions": "Champions League", "arg.1": "Argentine Primera División", "ned.2": "Dutch Eerste Divisie", "den.1": "Danish Superliga", "swe.1": "Swedish Allsvenskan", "nir.1": "Northern Irish Premiership", "wal.1": "Welsh Cymru Premier", "tha.1": "Thai League 1", "idn.1": "Indonesian Liga 1"};
-const FP_EXPANSION_LEAGUES=new Set(["rsa.1", "mex.1", "gua.1", "arg.2", "hon.1", "ger.2"]);
+const FP_RETIRED_LEAGUES={"uefa.champions": "Champions League", "arg.1": "Argentine Primera División", "den.1": "Danish Superliga", "swe.1": "Swedish Allsvenskan", "nir.1": "Northern Irish Premiership", "wal.1": "Welsh Cymru Premier", "tha.1": "Thai League 1", "idn.1": "Indonesian Liga 1"};
+const FP_EXPANSION_LEAGUES=new Set(["rsa.1","mex.1","gua.1","arg.2","hon.1","ger.2","sco.1","ned.2","usa.usl.1","par.1"]);
 const FP_ACTIVE_LEAGUES=new Set(Object.keys(LEAGUES));
 // Retired competitions remain valid historical records, but never enter the active fixture or calibration list.
 const fpRetainLeagueRecord=id=>FP_ACTIVE_LEAGUES.has(id)||Object.prototype.hasOwnProperty.call(FP_RETIRED_LEAGUES,id);
@@ -1213,10 +1217,36 @@ function fpExpansionLeagueStage(e,id){
  if(id==='arg.2')return slug==='regular-season';
  if(id==='ger.2')return slug==='regular-season'||/^\d{4}-\d{2}-german-2-bundesliga$/.test(slug);
  if(id==='rsa.1')return slug==='regular-season'||/^\d{4}-\d{2}-south-african-premiership$/.test(slug);
+ if(id==='sco.1')return slug==='regular-season'||slug==='first-phase'||/^\d{4}-\d{2}-scottish-premiership$/.test(slug);
+ if(id==='ned.2')return slug==='regular-season'||/^\d{4}-\d{2}-keuken-kampioen-divisie$/.test(slug);
+ if(id==='usa.usl.1')return slug==='regular-season';
+ if(id==='par.1')return /^(torneo-)?(?:apertura|clausura)(?:-\d{4})?$/.test(slug);
  return true;
 }
 function fp3VerifiedEvent(e,id,j){if(!fp3FeedIdentity(j,id)||!fpExpansionLeagueStage(e,id))return null;const c=e.competitions?.[0];const explicit=[e.league?.slug,c?.league?.slug,e.leagueSlug,c?.leagueSlug].filter(Boolean);if(explicit.some(x=>x!==id))return null;const m=normaliseEvent(e,id);if(!m||!m.id||m.id==='undefined'||!Number.isFinite(Date.parse(m.date))||m.homeId===m.awayId||[m.homeId,m.awayId].some(x=>!x||x==='undefined'))return null;const status=e.status?.type||c?.status?.type||{};if(m.state==='post'&&(/cancel|postpon|abandon|forfeit|suspend/i.test([status.name,status.description,status.detail].join(' '))||!validScore(m)||![m.homeScore,m.awayScore].every(x=>Number.isInteger(x)&&x>=0)))return null;return {...m,verifiedFeed:id,sourceSeason:Number(e.season?.year||c?.season?.year)||null};}
 function fp3CleanReplay(matches,allowed){const groups=new Map();let rejected=0,duplicates=0;const validId=x=>x!=null&&String(x).trim()!==''&&!/^(undefined|null|nan)$/i.test(String(x));for(const m of matches){if(!m||!allowed.includes(m.leagueId)||m.verifiedFeed!==m.leagueId||!Number.isFinite(Date.parse(m.date))||!validId(m.id)||!validId(m.homeId)||!validId(m.awayId)||String(m.homeId)===String(m.awayId)||!/^(pre|in|post)$/.test(m.state)||/cancel|abandon|postpon|suspend|forfeit/i.test(m.statusName||'')||(m.state==='post'&&(!validScore(m)||![m.homeScore,m.awayScore].every(x=>Number.isInteger(x)&&x>=0)))){rejected++;continue;}const k=String(m.id).replace(m.leagueId+'_','');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(m);}const clean=[];for(const g of groups.values()){if(new Set(g.map(m=>m.leagueId+'|'+m.homeId+'|'+m.awayId)).size>1||new Set(g.filter(isFinished).map(m=>m.homeScore+'|'+m.awayScore+'|'+m.date)).size>1){rejected+=g.length;continue;}duplicates+=g.length-1;clean.push(g.find(isFinished)||g[0]);}return {matches:clean,rejected,duplicates};}
+function fpESPNFraction(v){
+ if(v===null||v===undefined||v==='')return null;
+ const a=Number(v);if(!Number.isInteger(a)||Math.abs(a)<100)return null;
+ let n=a>0?a:100,d=a>0?100:-a;const gcd=(x,y)=>y?gcd(y,x%y):x,g=gcd(n,d);
+ return n/g+'/'+d/g;
+}
+function fpESPNFixtureOdds(e){
+ if((e?.status?.type?.state||e?.competitions?.[0]?.status?.type?.state)!=='pre')return null;
+ for(const o of e.competitions?.[0]?.odds||[]){
+  if(!o?.provider?.name)continue;
+  const quotes=['home','draw','away'].map(k=>fpESPNFraction(o.moneyline?.[k]?.close?.odds));
+  if(quotes.every(Boolean))return {H:quotes[0],D:quotes[1],A:quotes[2],source:String(o.provider.name),retrievedAt:Date.now()};
+ }
+ return null;
+}
+function fpFixtureOddsLine(m){
+ const q=m?.espnOdds;
+ if(!q||m.feedStale||m.state!=='pre'||Date.parse(m.date)<=Date.now()||!Number.isFinite(q.retrievedAt)||Date.now()-q.retrievedAt>30*60000||!['H','D','A'].every(k=>/^\d+\/\d+$/.test(q[k]||'')))return '';
+ const tip=esc(q.source+' · retrieved '+new Date(q.retrievedAt).toLocaleTimeString()+' · market update time unavailable');
+ return '<div class="fp-fixture-odds" title="'+tip+'"><span>Odds</span><span>H <b>'+esc(q.H)+'</b></span><span>D <b>'+esc(q.D)+'</b></span><span>A <b>'+esc(q.A)+'</b></span></div>';
+}
+
 function normaliseEvent(e,leagueId){
  const c=e.competitions?.[0],cs=c?.competitors||[];
  const h=cs.find(x=>x.homeAway==="home"),a=cs.find(x=>x.homeAway==="away");
@@ -1234,7 +1264,7 @@ function normaliseEvent(e,leagueId){
   clock:e.status?.displayClock||"",period:e.status?.period||0,
   homeId:String(h.team?.id||h.team?.abbreviation||h.team?.displayName),awayId:String(a.team?.id||a.team?.abbreviation||a.team?.displayName),
   home:h.team?.displayName||"Home",away:a.team?.displayName||"Away",homeScore:Number.isFinite(hs)?hs:null,awayScore:Number.isFinite(as)?as:null,
-  venue:c.venue?.fullName||"",competitors:cs};
+  venue:c.venue?.fullName||"",competitors:cs,espnOdds:fpESPNFixtureOdds(e)};
 }
 const fpMonthRequests=new Map();
 // Reuse successful monthly scoreboard downloads across tabs and repeated tests.
@@ -1431,7 +1461,7 @@ function fpSwitchSave(){try{localStorage.setItem('fp_model_component_switches_v1
 // League SELECT gating is independent of fixture prediction visibility.
 let fpLeagueGate=(()=>{try{return JSON.parse(localStorage.getItem('fp_league_select_gate_v2')||'{}')}catch(_){return {}}})();
 // BET eligibility defaults are configuration only; all leagues share the same testing path.
-const fpDefaultOff=new Set(['ger.1','fra.1','ned.1','eng.4','eng.5','swe.1','sco.2','col.1','bol.1','idn.1','tur.1','ned.2','den.1','gre.1']);
+const fpDefaultOff=new Set(['ger.1','fra.1','ned.1','eng.4','eng.5','swe.1','sco.2','col.1','bol.1','idn.1','tur.1','ned.2','den.1','gre.1','par.1']);
 for(const id of Object.keys(LEAGUES))if(!(id in fpLeagueGate))fpLeagueGate[id]=!fpDefaultOff.has(id);
 for(const id of Object.keys(fpLeagueGate))if(!fpRetainLeagueRecord(id))delete fpLeagueGate[id];
 try{localStorage.setItem('fp_league_select_gate_v2',JSON.stringify(fpLeagueGate))}catch(_){}
@@ -4541,7 +4571,7 @@ let gaps={},settings={},rows={},errors={},draft={},confirmed={}; const readObjec
 try{rows=readObject('fp3_dual_rows_v31');errors=Object.keys(rows).length?readObject('fp3_test_errors_v5'):{}}catch(e){};
 let globalModel={venue:40,mediumN:10,shortN:5,matchupScale:.06,...readObject("fp3_global_model")}; const config=id=>({venue:Number.isFinite(globalModel.venue)&&globalModel.venue>=0&&globalModel.venue<=100?globalModel.venue:40,mediumN:10,shortN:5,matchupScale:Number.isFinite(globalModel.matchupScale)&&globalModel.matchupScale>=0?globalModel.matchupScale:.06,formPeriods:mixByLeague[id]?.formPeriods||[40,35,25],goalPeriods:mixByLeague[id]?.goalPeriods||[40,35,25],reliabilityLevel:mixByLeague[id]?.reliabilityLevel||0});const threshold=id=>choice(id).win;
 const tiers=[["eng.1","eng.2","eng.3","eng.4","eng.5","eng.6"],["ned.1","ned.2","ned.3"],["ger.1","ger.2"],["fra.1","fra.2"],["esp.1","esp.2"],["ita.1","ita.2"],["por.1","por.2"],["bel.1","bel.2"],["aut.1","aut.2"],["bra.1","bra.2"],["nor.1","nor.2"],["arg.1","arg.2"],["ksa.1","ksa.2"],["nir.1","nir.2"],["wal.1","wal.2"],["tha.1","tha.2"],["ven.1","ven.2"],["swe.1","swe.2"],["sco.1","sco.2","sco.3"],["col.1","col.2"],["bol.1","bol.2"],["idn.1","idn.2"],["tur.1","tur.2"],["den.1","den.2"],["gre.1","gre.2"],["mex.1","mex.2"]];const familyIndex=new Map(tiers.flatMap(t=>t.map(id=>[id,t])));const family=id=>familyIndex.get(id)||[id];
-const calendar=new Set(['bra','nor','arg','ven','swe','col','bol']);const season=(d,id)=>{const x=new Date(d);return x.getUTCFullYear()-(!calendar.has(id.split('.')[0])&&x.getUTCMonth()<6?1:0)};
+const calendar=new Set(['bra','nor','arg','ven','swe','col','bol','usa','par']);const season=(d,id)=>{const x=new Date(d);return x.getUTCFullYear()-(!calendar.has(id.split('.')[0])&&x.getUTCMonth()<6?1:0)};
 const historyCache=new Map(),familyCache=new Map();
 function historyMonthCount(id){const now=new Date(),start=season(now,id)-2;return (now.getUTCFullYear()-start)*12+now.getUTCMonth()-(calendar.has(id.split(".")[0])?0:6)+1;}let dualController=null,dualRunning=false,dualProgress=null;
 const dualYield=()=>new Promise(r=>setTimeout(r,0));
@@ -4694,7 +4724,7 @@ function aiChecks(r,rule){return {probability:!!rule?.enabled&&Math.max(...r.p)>
 function aiSelect(r,rule){return !!r&&Object.values(aiChecks(r,rule)).every(Boolean);}
 function aiWilson(w,n){if(!n)return 0;const z=1.645,p=w/n;return (p+z*z/(2*n)-z*Math.sqrt((p*(1-p)+z*z/(4*n))/n))/(1+z*z/n);}
 // Accuracy-first SELECT calibration. Prediction parameters and confidence calculations are unchanged.
-const AI_SELECT_VERSION=4,AI_SELECT_MIN=4,AI_SELECT_FLOOR=.60,AI_SELECT_TARGET=.75;
+const AI_SELECT_VERSION=5,AI_SELECT_MIN=4,AI_SELECT_REVIEW_MIN=2,AI_SELECT_FLOOR=.60,AI_SELECT_TARGET=.75;
 function aiSelectRow(r){return {id:r.id,date:r.date,actual:r.actual,p:[...r.p],pred:r.pred,confidence:r.confidence,coverage:!!aiCoverage(r)};}
 function aiFitSelect(validation){
  const overall=aiMetrics(validation),minimum=AI_SELECT_MIN,floor=AI_SELECT_FLOOR,eligible=validation.filter(r=>aiCoverage(r)&&Array.isArray(r.p)&&r.p.length===3&&r.p.every(Number.isFinite)&&Number.isFinite(r.confidence));
@@ -4722,7 +4752,7 @@ function aiFitSelect(validation){
  const selected=validation.filter(r=>aiSelect(r,closest)),validationPassed=selected.length>=minimum&&selected.filter(r=>r.pred===r.actual).length/selected.length>=floor;
  return {...closest,enabled:validationPassed,validated:false,validationPassed,validation:aiMetrics(selected),minimum,diagnostic,reason:validationPassed?'Awaiting independent test':'Validation accuracy below 60%'};
 }
-function aiApproveSelect(validation,holdout,limited=false){
+function aiApprovePrimarySelect(validation,holdout,limited=false){
  const candidate=aiFitSelect(validation),hasCriteria=Number.isFinite(candidate.prob)&&Number.isFinite(candidate.confidence)&&Number.isFinite(candidate.margin);
  // Freeze the single validation winner before reading holdout results. Never search the holdout for an alternative.
  const candidateRows=hasCriteria?holdout.filter(r=>aiSelect(r,{...candidate,enabled:true})):[];
@@ -4732,6 +4762,42 @@ function aiApproveSelect(validation,holdout,limited=false){
  const rule={...candidate,enabled,validated:enabled,limited:!!limited,preferred:enabled&&rate>=AI_SELECT_TARGET,reason,holdout:candidateHoldout};
  return {rule,candidateHoldout,selectHoldout:enabled?candidateHoldout:aiMetrics([]),holdRows:holdout.map(r=>({...aiSelectRow(r),candidateSelect:hasCriteria&&aiSelect(r,{...candidate,enabled:true}),select:enabled&&aiSelect(r,rule)}))};
 }
+function aiFitReviewSelect(validation){
+ const minimum=AI_SELECT_REVIEW_MIN,eligible=validation.filter(r=>aiCoverage(r)&&Array.isArray(r.p)&&r.p.length===3&&r.p.every(Number.isFinite)&&Number.isFinite(r.confidence));
+ const probs=Array.from({length:25},(_,i)=>(14+i)/40),confs=Array.from({length:15},(_,i)=>(6+i)/2),P=probs.length,C=confs.length,ns=new Int32Array(P*C),ws=new Int32Array(P*C);
+ const index=(i,k)=>i*C+k,bin=(xs,v)=>{let i=xs.length-1;while(i>=0&&v<xs[i])i--;return i;};
+ for(const r of eligible){const i=bin(probs,Math.max(...r.p)),k=bin(confs,r.confidence);if(i>=0&&k>=0){ns[index(i,k)]++;ws[index(i,k)]+=Number(r.pred===r.actual);}}
+ const add=(a,b)=>{ns[a]+=ns[b];ws[a]+=ws[b];};
+ for(let i=P-2;i>=0;i--)for(let k=0;k<C;k++)add(index(i,k),index(i+1,k));
+ for(let i=0;i<P;i++)for(let k=C-2;k>=0;k--)add(index(i,k),index(i,k+1));
+ let best=null,maxCount=0;const band=(w,n)=>w/n>=AI_SELECT_TARGET?2:w/n>=AI_SELECT_FLOOR?1:0;
+ const compare=(a,b)=>band(a.validation.correct,a.validation.n)-band(b.validation.correct,b.validation.n)||a.lower-b.lower||a.validation.correct*b.validation.n-b.validation.correct*a.validation.n||a.validation.n-b.validation.n||b.confidence-a.confidence||b.prob-a.prob;
+ for(let i=0;i<P;i++)for(let k=0;k<C;k++){const x=index(i,k),n=ns[x],correct=ws[x];maxCount=Math.max(maxCount,n);if(n<minimum)continue;const q={enabled:true,prob:probs[i],confidence:confs[k],margin:0,validation:{n,correct},lower:aiWilson(correct,n)};if(!best||compare(q,best)>0)best=q;}
+ const diagnostic={version:AI_SELECT_VERSION,method:'probability-confidence',fixtures:validation.length,eligible:eligible.length,minimum,floor:AI_SELECT_FLOOR,target:AI_SELECT_TARGET,maxCount,tested:P*C,closest:best};
+ if(!best)return {enabled:false,validated:false,validationPassed:false,minimum,diagnostic,validation:{n:0,correct:0},reason:'Fewer than 2 qualifying validation fixtures'};
+ const selected=validation.filter(r=>aiSelect(r,best)),v=aiMetrics(selected),validationPassed=v.n>=minimum&&v.correct/v.n>=AI_SELECT_FLOOR;
+ return {...best,enabled:validationPassed,validated:false,validationPassed,minimum,diagnostic,validation:v,reason:validationPassed?'Awaiting review test':'Validation accuracy below 60%'};
+}
+function aiApproveSelect(validation,holdout,limited=false){
+ const primary=aiApprovePrimarySelect(validation,holdout,limited);
+ primary.rule.method='original';primary.rule.minimum=AI_SELECT_MIN;
+ if(primary.rule.enabled)return primary;
+ const candidate=aiFitReviewSelect(validation),hasCriteria=Number.isFinite(candidate.prob)&&Number.isFinite(candidate.confidence),candidateRows=hasCriteria?holdout.filter(r=>aiSelect(r,{...candidate,enabled:true})):[],metric=aiMetrics(candidateRows),n=metric.n,rate=n?metric.correct/n:null;
+ const enabled=candidate.validationPassed&&n>=AI_SELECT_REVIEW_MIN&&rate>=AI_SELECT_FLOOR;
+ const reason=!candidate.validationPassed?candidate.reason:n<AI_SELECT_REVIEW_MIN?'Fewer than 2 qualifying review fixtures':rate<AI_SELECT_FLOOR?'Review accuracy below 60%':rate>=AI_SELECT_TARGET?'Preferred · 75%+ review accuracy':'Accepted · 60%+ review accuracy';
+ // One predetermined fallback, tested after the original gate failed. Reused holdout is explicitly a review, not a new independent test.
+ const rule={...candidate,enabled,validated:enabled,limited:!!limited,preferred:enabled&&rate>=AI_SELECT_TARGET,method:'probability-confidence',reviewed:true,smallSample:enabled&&(n<4||candidate.validation.n<4),reason,holdout:metric,originalTest:primary.candidateHoldout,originalReason:primary.rule.reason};
+ if(!enabled){primary.rule.reviewed=true;primary.rule.reviewTest=metric;primary.rule.reviewReason=reason;return primary;}
+ return {rule,candidateHoldout:metric,selectHoldout:metric,holdRows:holdout.map(r=>({...aiSelectRow(r),candidateSelect:hasCriteria&&aiSelect(r,{...candidate,enabled:true}),select:aiSelect(r,rule)}))};
+}
+function aiCompactStatus(record){
+ if(!record)return 'Not calibrated';
+ if(record.selectRuleVersion!==AI_SELECT_VERSION)return 'Review pending';
+ const r=record.rule;
+ if(!r?.enabled)return 'AI SELECT off';
+ return 'AI SELECT on'+(r.smallSample?' · Small sample':r.reviewed?' · Reviewed':'');
+}
+
 function aiRuleStatus(record){if(!record)return 'Not calibrated';if(record.selectRuleVersion!==AI_SELECT_VERSION)return 'AI SELECT review pending';const rule=record.rule;if(!rule?.enabled)return (rule?.reason||'No qualifying rule')+' · SELECT / BET off';return rule.reason+(record.limited?' · limited history':'');}
 function aiCurrentRule(id){const record=aiCalibrations[id];return record?.selectRuleVersion===AI_SELECT_VERSION?record.rule:null;}
 function aiCandidateTest(record){return record?.selectRuleVersion===AI_SELECT_VERSION?(record.candidateHoldout||record.selectHoldout):null;}
@@ -4807,7 +4873,7 @@ function fitDrawRisk(id,c){
 const passCache=new WeakMap();const pass=(r,id)=>{if(!r?.adjusted)return false;const c=choice(id),key=JSON.stringify(c),old=passCache.get(r);if(old?.key===key)return old.value;const value=classify(r,c).select;passCache.set(r,{key,value});return value};const stat=(a,key='pred')=>{let correct=0;for(const r of a)if(r[key]===r.actual)correct++;return {correct,total:a.length}};const rate=(a,key='pred')=>{const v=stat(a,key);return v.total?(100*v.correct/v.total).toFixed(1)+'% ('+v.correct+'/'+v.total+')':'— (0/0)'};const individualStats=a=>[['Squad Strength',r=>r.standalone?.squad],['Historic Form',r=>r.hp],['Goal Difference',r=>r.gp],['Performance',r=>r.standalone?.performance]].map(([n,get])=>[n,stat(a.filter(r=>Array.isArray(get(r))).map(r=>({...r,pred:combinedOutcome(get(r))})))]);const emptyRows=[];const evalCache=new Map();const evaluated=(id,c=choice(id),full=false)=>{const source=Array.isArray(rows?.[id])?rows[id]:emptyRows,cut=mixByLeague[id]?.calibrationModelVersion===29?Date.parse(mixByLeague[id].testStart):NaN,key=JSON.stringify([c,full,cut]),bucket=evalCache.get(id)||[],old=bucket.find(x=>x.source===source&&x.key===key);if(old)return old.data;const data=source.filter(r=>r&&r.modelVersion===29&&(full||Number.isFinite(cut)&&Date.parse(r.date)>=cut)&&['original','adjusted','components','flags'].every(k=>Array.isArray(r[k]))).map(r=>classify(r,c));evalCache.set(id,[{source,key,data},...bucket.filter(x=>x.source===source&&x.key!==key)].slice(0,2));return data};const f3ReportCache=new WeakMap();const report=(a)=>{if(f3ReportCache.has(a))return f3ReportCache.get(a);const result=({comparison:Object.fromEntries(["original","busterOnly","performanceOnly","adjusted"].map(k=>[k,{total:a.filter(r=>r[k]).length,correct:a.filter(r=>r[k]&&combinedOutcome(r[k])===r.actual).length}])),prediction:stat(a),clear:stat(a.filter(r=>!r.warnings)),warnings:stat(a.filter(r=>r.warnings)),select:stat(a.filter(r=>r.select)),buster:stat(a.filter(r=>r.suggestion),'suggestion'),outcomes:Object.fromEntries(['H','D','A'].map(k=>[k,{clear:stat(a.filter(r=>r.pred===k&&!r.warnings)),warnings:stat(a.filter(r=>r.pred===k&&r.warnings))}]))});f3ReportCache.set(a,result);return result};
 root.innerHTML=`<div class="mt-title"><strong>Model Test</strong><button class="mt-btn mt-primary" id="f3all">Calibrate all</button></div><select id="f3league" hidden>${Object.entries(LEAGUES).map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join('')}</select><button id="f3run" hidden>Calibrate league</button><p id="f3status" class="mt-caption">Saved season calibration · refresh results only</p><details class="mt-global"><summary>Calibration &amp; export options</summary><label class="row"><input type="checkbox" id="f3force"> Recalibrate saved seasons</label><textarea id="f3json" readonly style="width:100%;height:80px"></textarea><button class="mt-btn" id="f3copy">Copy JSON</button></details><div id="f3overview"></div>`;
 const el=id=>document.getElementById(id);function exportJSON(){el('f3json').value=JSON.stringify({model:'FootyPicks3 dual prototype',leagues:Object.fromEntries(Object.keys(LEAGUES).map(id=>[id,{settings:choice(id),model:config(id),predictionWeights:mixFor(id),optimisation:mixByLeague[id],results:report(evaluated(id)),independentModel:aiCalibrations[id]||null,sameFixtureComparison:aiComparison(id),integrity:errors[id]}]))},null,2)};el('f3copy').onclick=async()=>{exportJSON();const b=el('f3json');try{await navigator.clipboard.writeText(b.value)}catch(e){b.select();document.execCommand('copy')}};function testRate(correct,n,empty='—'){return n?dRate(correct,n)+' · '+correct+'/'+n:empty;}
-function aiSelectRate(a,short=false){if(!a)return 'Not tested';if(a.selectRuleVersion!==AI_SELECT_VERSION)return 'Review pending';const x=aiCandidateTest(a);if(!x?.n)return a.rule?.enabled?'No test selections':'Blocked · no test selections';const rate=short?dRate(x.correct,x.n)+' ('+x.correct+'/'+x.n+')':testRate(x.correct,x.n);return a.rule?.enabled?rate:short?'Blocked '+dRate(x.correct,x.n):'Blocked · '+rate;}
+function aiSelectRate(a,short=false){if(!a)return 'Not tested';if(a.selectRuleVersion!==AI_SELECT_VERSION)return 'Review pending';const x=aiCandidateTest(a);if(!x?.n)return a.rule?.enabled?'No test selections':short?'Off':'Blocked · no test selections';const rate=short?dRate(x.correct,x.n)+' ('+x.correct+'/'+x.n+')':testRate(x.correct,x.n);return a.rule?.enabled?rate:short?dRate(x.correct,x.n)+' · Off':'Blocked · '+rate;}
 function compactTestCard(id,n){
  const c=choice(id,draft[id]),a=evaluated(id,c),v=report(a),ac=aiCalibrations[id],q=aiComparison(id,c),cal=mixByLeague[id],on=fpLeagueSelectAllowed(id),clean=!draft[id],fit=fitDrawRisk(id,c),full=evaluated(id,c,true);
  const testStat=(correct,total,klass,empty='—')=>'<div class="mt-result '+(!total?'mt-empty':'')+'"><b class="'+(klass==='select'?'mt-green':'')+'">'+(total?dRate(correct,total):esc(empty))+'</b><span>'+(total?correct+'/'+total:'')+'</span>'+(total?'<div class="mt-track"><i class="'+klass+'" style="width:'+100*correct/total+'%"></i></div>':'')+'</div>';
@@ -4819,10 +4885,10 @@ function compactTestCard(id,n){
  const status=a.length?'Last completed season · '+a.length+' test fixtures':rows[id]?.length?'Independent test unavailable':'Calibration required',saved=cal?.calibrationModelVersion===29&&!!rows[id]?.length;
  const weights=['Squad strength','Historic form','Goal difference','Performance'].map((label,i)=>'<div class="mt-weight"><span>'+label+'</span><div class="mt-track"><i class="your" style="width:'+mixFor(id)[i]+'%"></i></div><b>'+mixFor(id)[i]+'%</b></div>').join('');
  const rel=reliabilityLevels[config(id).reliabilityLevel]||reliabilityLevels[0],rule=aiCurrentRule(id),diag=rule?.diagnostic,aiState=aiRuleStatus(ac),candidateTest=aiCandidateTest(ac);
- const aiDetails=row('Rule status',esc(aiState))+(Number.isFinite(rule?.prob)?row('Minimum probability',aiPct(rule.prob,1))+row('Minimum confidence',dualNum(rule.confidence,1)+'/10')+row('Probability margin',aiPct(rule.margin,1)):'')+(diag?row('Validation accuracy',testRate(rule.validation?.correct,rule.validation?.n))+row('Independent test accuracy',testRate(candidateTest?.correct,candidateTest?.n))+row('Minimum selections per split','4')+row('Target / minimum accuracy','75% / 60%'):'');
+ const aiDetails=row('Rule status',esc(aiState))+(Number.isFinite(rule?.prob)?row('Minimum probability',aiPct(rule.prob,1))+row('Minimum confidence',dualNum(rule.confidence,1)+'/10')+row('Probability margin',rule.method==='probability-confidence'?'Not required':aiPct(rule.margin,1)):'')+(diag?row('Validation accuracy',testRate(rule.validation?.correct,rule.validation?.n))+row(rule?.method==='probability-confidence'?'Rule review accuracy':'Independent test accuracy',testRate(candidateTest?.correct,candidateTest?.n))+row('Minimum selections per split',String(rule?.minimum||4))+(rule?.reviewTest?row('Alternative review accuracy',testRate(rule.reviewTest.correct,rule.reviewTest.n))+row('Alternative review status',esc(rule.reviewReason||'Blocked')):'')+(rule?.originalTest?row('Original test accuracy',testRate(rule.originalTest.correct,rule.originalTest.n)):'')+row('Target / minimum accuracy','75% / 60%'):'');
  return '<article class="mt-card mt-redesign" id="f3card-'+id+'"><header class="mt-league"><div><strong>'+esc(n)+'</strong><span class="mt-season">'+esc(status)+'</span></div><span class="mt-saved '+(!saved?'mt-pending':'')+'"><i></i>'+(saved?'Saved':'Pending')+'</span></header>'+
  '<div class="mt-accuracy-grid"><div></div><div class="mt-model-name your">Tom’s Model</div><div class="mt-model-name mine">AI Model</div><div class="mt-label">Prediction</div>'+testStat(v.prediction.correct,v.prediction.total,'your','Not tested')+testStat(ac?.holdout?.correct,ac?.holdout?.n,'mine','Not tested')+'<div class="mt-label">SELECT</div>'+testStat(v.select.correct,v.select.total,'select',a.length?'No selections':'Not tested')+testStat(candidateTest?.correct,candidateTest?.n,rule?.enabled?'select':'blocked',ac?rule?'Blocked':'Review pending':'Not tested')+'</div>'+
- '<div class="mt-joint">'+joint('Prediction agreement',q?.agreeCorrect,q?.agree)+joint('Either SELECT',q?.eitherCorrect,q?.either)+joint('<em>BET</em> · both select',q?.bothCorrect,q?.both,'mt-joint-bet')+'</div>'+(ac?'<div class="mt-ai-note '+(rule?.enabled?'mt-ai-active':'mt-ai-blocked')+'">'+esc(aiState)+'</div>':'')+
+ '<div class="mt-joint">'+joint('Prediction agreement',q?.agreeCorrect,q?.agree)+joint('Either SELECT',q?.eitherCorrect,q?.either)+joint('<em>BET</em> · both select',q?.bothCorrect,q?.both,'mt-joint-bet')+'</div>'+(ac?'<div class="mt-ai-note '+(rule?.enabled?'mt-ai-active':'mt-ai-blocked')+'" title="'+esc(aiState)+'">'+esc(aiCompactStatus(ac))+'</div>':'')+
  detail('criteria','Tom’s SELECT configuration','<div class="mt-settings">'+setting('League SELECT',toggle('gate',on))+setting('Minimum probability',step('win',c.win,Math.min(40,c.win),Math.max(90,c.win),5,x=>x+'%'))+setting('Minimum confidence',step('confidence',c.confidence,Math.min(4,c.confidence),Math.max(9,c.confidence),.5,x=>Number(x).toFixed(1)+'/10'))+setting('Exclude warnings',toggle('warnings',c.warnAll))+setting('Draw risk limit','<div class="mt-auto"><b>'+c.draw+'%</b><span>'+(fit.status==='AUTO'?'AUTO':'PENDING')+'</span></div>')+setting('Buster exclusion','<div class="mt-auto"><span>ALWAYS ON</span></div>')+'<button class="mt-save '+(clean?'saved':'')+'" type="button" data-save="'+id+'" '+(clean&&confirmed[id]?.persisted?'disabled':'')+'>'+(clean&&confirmed[id]?.persisted?'✓ Settings saved':'Save settings')+'</button><div class="mt-caption f3savestatus">'+(confirmed[id]?.persisted===false?'Session only · storage unavailable':clean?'':'Unsaved settings · accuracy preview')+'</div></div>',id===Object.keys(LEAGUES)[0])+
  detail('weights','Optimised model weights','<div class="mt-detail"><div class="mt-group-heading">Tom’s Model</div>'+weights+row('Historic form · L/M/S',config(id).formPeriods.join('/')+'%')+row('Goal difference · L/M/S',config(id).goalPeriods.join('/')+'%')+row('Team reliability','+'+rel[0]+' / −'+rel[1])+'<div class="mt-group-heading">AI Model · automatic SELECT</div>'+aiDetails+'</div>')+
  detail('components','Component accuracy','<div class="mt-detail">'+individualStats(a).map(([name,z])=>metric(name,z)).join('')+metric('Clear predictions',v.clear)+metric('With warnings',v.warnings)+metric('Buster suggestions',v.buster)+'</div>')+
@@ -5030,7 +5096,7 @@ function dualFixtureCard(m,r,mine,detailKey,started){const id=eventId(m),pair=mo
  const ownAcc=a?dRate(a.prediction.correct,a.prediction.total):'—',ownSA=a?.select.total?dRate(a.select.correct,a.select.total):a?.prediction.total?'No selections':'Not tested',aiAcc=ac?dRate(ac.holdout.correct,ac.holdout.n):'—',aiSA=aiSelectRate(ac,true);
  let ownKey=detailKey;if(!ownKey){ownKey=String(++f3DetailSeq);f3DetailBuilders.set(ownKey,()=>'<div class="fixBreak">No Tom’s Model prediction available. '+esc(m.fp3DataReason||'')+'</div>');}const aiKey=String(++f3DetailSeq);f3DetailBuilders.set(aiKey,()=>aiExpanded(m,pair.mine));
  
- return `<article class="match fp3card dual-fixture" data-dual-card="${esc(id)}"><div class="dual-line dual-sub"><span>${esc(m.league)} · ${esc(fmtDate(m.date))}</span>${pair.bothSelect?'<span class="dual-badge on">BET</span>':pair.conflict?'<span class="dual-badge warn">SELECT conflict</span>':pair.anySelect?'<span class="dual-badge on">SELECT</span>':agree===null?'':`<span class="dual-badge ${agree?'on':'warn'}">${agree?'Agree':'Disagree'}</span>`}</div><div class="dual-grid">${[[m.home,r?.performance?.home,r?.hh],[m.away,r?.performance?.away,r?.ah]].map(([team,t,recent])=>`<div class="dual-panel dual-team"><div class="dual-line"><strong>${esc(team)}</strong><span>${dualNum(t?.value,1)}</span></div>${performanceMini(t)}${dualRecent(recent)}</div>`).join('')}</div><div class="dual-grid">${mk('Tom’s Model','own',r,selected,ownAcc,ownSA,ownKey)}${mk('AI Model','ai',mine,pair.aiSelect,aiAcc,aiSA,aiKey)}</div>${flag?`<div class="dual-sub" style="color:#f7bf68">⚡ Buster · Tom’s Model ${(r.flags||[]).map((x,i)=>x?esc(i===0?m.home:m.away)+' vs '+esc(x.opponent)+' '+esc(x.score):'').filter(Boolean).join(' · ')}</div>`:''}<details class="dual-detail netbreakdown" data-dual-detail="own" data-f3detail="${ownKey}"><summary>Tom’s Model breakdown</summary></details><details class="dual-detail netbreakdown" data-dual-detail="ai" data-f3detail="${aiKey}"><summary>AI Model breakdown</summary></details>${started?`<div class="dual-sub">${isFinished(m)?'Full time':'Match started · use Live Centre for in-play selections'}</div>`:avg?fixtureAddButtons(id,k=>state.acc.some(x=>x.id===id&&x.outcome===k),avg,m):'<div class="dual-sub">Insufficient history for predictions</div>'}</article>`;
+ return `<article class="match fp3card dual-fixture" data-dual-card="${esc(id)}"><div class="dual-line dual-sub"><span>${esc(m.league)} · ${esc(fmtDate(m.date))}</span>${pair.bothSelect?'<span class="dual-badge on">BET</span>':pair.conflict?'<span class="dual-badge warn">SELECT conflict</span>':pair.anySelect?'<span class="dual-badge on">SELECT</span>':agree===null?'':`<span class="dual-badge ${agree?'on':'warn'}">${agree?'Agree':'Disagree'}</span>`}</div><div class="dual-grid">${[[m.home,r?.performance?.home,r?.hh],[m.away,r?.performance?.away,r?.ah]].map(([team,t,recent])=>`<div class="dual-panel dual-team"><div class="dual-line"><strong>${esc(team)}</strong><span>${dualNum(t?.value,1)}</span></div>${performanceMini(t)}${dualRecent(recent)}</div>`).join('')}</div><div class="dual-grid">${mk('Tom’s Model','own',r,selected,ownAcc,ownSA,ownKey)}${mk('AI Model','ai',mine,pair.aiSelect,aiAcc,aiSA,aiKey)}</div>${!started?fpFixtureOddsLine(m):''}${flag?`<div class="dual-sub" style="color:#f7bf68">⚡ Buster · Tom’s Model ${(r.flags||[]).map((x,i)=>x?esc(i===0?m.home:m.away)+' vs '+esc(x.opponent)+' '+esc(x.score):'').filter(Boolean).join(' · ')}</div>`:''}<details class="dual-detail netbreakdown" data-dual-detail="own" data-f3detail="${ownKey}"><summary>Tom’s Model breakdown</summary></details><details class="dual-detail netbreakdown" data-dual-detail="ai" data-f3detail="${aiKey}"><summary>AI Model breakdown</summary></details>${started?`<div class="dual-sub">${isFinished(m)?'Full time':'Match started · use Live Centre for in-play selections'}</div>`:avg?fixtureAddButtons(id,k=>state.acc.some(x=>x.id===id&&x.outcome===k),avg,m):'<div class="dual-sub">Insufficient history for predictions</div>'}</article>`;
 }
 function fixtureAddButtons(id,added,avg,m){if(!avg)return '';const names={H:'home',D:'draw',A:'away','1X':'home or draw',X2:'away or draw'},probs=Object.fromEntries(aiPKey.map((n,i)=>[n,avg.p[i]])),label=avg.source==='average'?'Average prediction':avg.source==='own'?'Tom’s Model only':'AI Model only';const row=ks=>ks.map(k=>`<button type="button" class="btn secondary${added(k)?' added':''}" aria-pressed="${added(k)}" data-f3-fixture-add="${esc(id)}" data-outcome="${k}"><span>${added(k)?'✓ ':'Add '}${names[k]}</span><strong>${aiPct(fixtureProbability({probs},k),1)}</strong></button>`).join('');return `<div class="dual-average">${dualLine(label,'<strong style="color:#61e7b1">'+esc(dualTeam(m,avg.pred))+' · '+aiPct(avg.p[aiPKey.indexOf(avg.pred)])+'</strong>')}${dualStack(avg.p)}</div><div class="f3-buster-add">${row(['H','D','A'])}</div><div class="f3-buster-add f3-double-add">${row(['1X','X2'])}</div>`;}
 
@@ -5279,12 +5345,63 @@ function fpReconcileGoalDetails(m,st,now=Date.now()){
  for(const [key,row] of goalAlertMemory)if(row.id===id&&(complete&&row.aggregate||row.partial&&completeSides.includes(row.e.side))){goalAlertMemory.delete(key);changed=true;}
  return changed;
 }
+
+const fpRedEventMemory=new Map(),fpObservedReds=new Map();
+function fpReconcileRedDetails(m,st,now=Date.now()){
+ if(!m||!st||m.feedStale||m.verifiedFeed!==m.leagueId||(!isLive(m)&&!isFinished(m))||!Number.isFinite(st.receivedAt)||now-st.receivedAt>150000||st.receivedAt>now+60000)return false;
+ if(st.scoreKey&&validScore(m)&&st.scoreKey!==m.homeScore+'|'+m.awayScore)return false;
+ const id=eventId(m),prev=fpObservedReds.get(id);
+ // Never allow an older summary to replace newer information; retained rows persist until FT.
+ if(prev&&st.receivedAt<prev.receivedAt)return false;
+ if(!prev&&isFinished(m))return false;
+ const counts={...(prev?.counts||{})};let changed=false;
+ for(const side of ['home','away']){
+  const count=redTotal(st,side);
+  if(!Number.isFinite(count)||count<0)continue;
+  const n=Math.trunc(count),before=prev?.counts?.[side];
+  if(before!==n)changed=true;
+  counts[side]=n;
+  const events=dedupeLiveEvents((st.redCardEvents||[]).map(e=>({...e,red:true}))).filter(e=>e.side===side).sort((a,b)=>(a.minute??Infinity)-(b.minute??Infinity)||(a.timestamp??0)-(b.timestamp??0));
+  const complete=events.length===n;
+  for(let i=1;i<=n;i++){
+   const key=id+'|red|'+side+'|'+i,old=fpRedEventMemory.get(key),detail=complete?events[i-1]:null;
+   const fresh=Number.isFinite(before)&&i>before;
+   const moment=detail?liveEventMoment(m,detail,now):{at:null,estimated:true};
+   const e=detail?{...detail,red:true,side}:{...(old?.e||{}),red:true,side,minute:fresh?getElapsedLiveMinute(m):old?.e?.minute??null};
+   const at=old?.at??(fresh?now:moment.at),estimated=old?.at!=null?old.estimated:fresh?false:moment.estimated;
+   const token=old?.token??(fresh?++fpGoalPulseSequence:0),flashUntil=old?.flashUntil??(fresh?now+fpPulseDuration:0);
+   if(!old||old.e.minute!==e.minute||old.e.player!==e.player||old.at!==at)changed=true;
+   fpRedEventMemory.set(key,{id,m:{...m},e,red:true,ordinal:i,score:'—',at,estimated,token,flashUntil,provisional:!detail,aggregate:false});
+  }
+  // Corrected red-card totals remove excess provisional/event rows.
+  for(const [k,row] of fpRedEventMemory)if(row.id===id&&row.e.side===side&&row.ordinal>n){fpRedEventMemory.delete(k);changed=true;}
+ }
+ fpObservedReds.set(id,{counts,receivedAt:st.receivedAt,seenAt:now});
+ return changed;
+}
+function fpRedCountsFor(m){
+ const id=eventId(m),obs=fpObservedReds.get(id),st=state.liveStats[id];
+ const out={};
+ for(const side of ['home','away']){
+  const count=redTotal(st,side);
+  out[side]=obs&&(!st||obs.receivedAt>=(st.receivedAt??0))&&Number.isFinite(obs.counts?.[side])?obs.counts[side]:count;
+ }
+ return out;
+}
+function fpWatchRedBadge(m,side){
+ const n=fpRedCountsFor(m)[side];if(!Number.isFinite(n)||n<=0)return '';
+ const team=side==='home'?m.home:m.away;
+ return '<span class="fp-watch-red" title="'+esc(team+' · '+n+' red card'+(n===1?'':'s'))+'" aria-label="'+esc(team+' '+n+' red card'+(n===1?'':'s'))+'"><i></i>'+(n>1?'<b>'+n+'</b>':'')+'</span>';
+}
+
 function liveGoalRows(matches,now=Date.now()){
- for(const m of matches){fpObserveScore(m,now);fpReconcileGoalDetails(m,state.liveStats[eventId(m)],now);}
+ for(const m of matches){fpObserveScore(m,now);const st=state.liveStats[eventId(m)];fpReconcileGoalDetails(m,st,now);fpReconcileRedDetails(m,st,now);}
  for(const [k,z] of goalAlertMemory)if(Number.isFinite(z.at)&&now-z.at>90*60000)goalAlertMemory.delete(k);
  for(const [id,s] of fpObservedScores)if(now-s.seenAt>3*3600000){fpObservedScores.delete(id);}
  for(const [k,z] of fpWatchFlashes)if(now-z.at>90*60000)fpWatchFlashes.delete(k);
- return [...goalAlertMemory.values()].filter(z=>(state.liveLeagueFilter==='all'||!state.liveLeagueFilter||z.m.leagueId===state.liveLeagueFilter)&&!isHiddenLive(z.m)&&(fpShowWomensLive||!FP_WOMENS_LEAGUES.has(z.m.leagueId))).sort((a,b)=>(b.at??-Infinity)-(a.at??-Infinity)||(b.e.minute??-1)-(a.e.minute??-1)||(b.ordinal??0)-(a.ordinal??0)).slice(0,10);
+ for(const [k,z] of fpRedEventMemory)if(Number.isFinite(z.at)&&now-z.at>90*60000)fpRedEventMemory.delete(k);
+ for(const [id,z] of fpObservedReds)if(now-z.seenAt>3*3600000)fpObservedReds.delete(id);
+ return [...goalAlertMemory.values(),...fpRedEventMemory.values()].filter(z=>(state.liveLeagueFilter==='all'||!state.liveLeagueFilter||z.m.leagueId===state.liveLeagueFilter)&&!isHiddenLive(z.m)&&(fpShowWomensLive||!FP_WOMENS_LEAGUES.has(z.m.leagueId))).sort((a,b)=>(b.at??-Infinity)-(a.at??-Infinity)||(b.e.minute??-1)-(a.e.minute??-1)||(b.ordinal??0)-(a.ordinal??0)).slice(0,10);
 }
 window.fpObserveLiveGoals=liveGoalRows;
 window.fpObservedLiveMatch=id=>fpObservedScores.get(id)?.m||null;
@@ -5299,12 +5416,12 @@ function fpSyncLivePulses(root){
 }
 function fpPaintRecentGoals(rows,now=Date.now()){
  const root=el('recentGoals');if(!root)return;
- const html=rows.length?`<div class="panel joint-alert"><div class="dual-line"><strong>Recent goals</strong><span class="dual-sub">Latest 10</span></div>${rows.map(({id,m,e,score,at,estimated,flashUntil,token,provisional,aggregate,ordinal})=>{
+ const html=rows.length?`<div class="panel joint-alert"><div class="dual-line"><strong>Match events</strong><span class="dual-sub">Latest 10</span></div>${rows.map(({id,m,e,score,at,estimated,flashUntil,token,provisional,aggregate,ordinal,red})=>{
   const backed=fpWatchLegsFor(m).size>0,fresh=flashUntil>now,team=e.side==='home'?m.home:e.side==='away'?m.away:null,snap=fpObservedScores.get(id)?.m||m;
   const shownScore=score==='—'&&validScore(snap)?fpScoreText(snap.homeScore,snap.awayScore):score;
-  const text=team?team+' goal'+(e.scorer?' · '+e.scorer:''): 'Score updated · scoring order unavailable';
-  const sub=text+(provisional?' · Scorer pending':'')+(score==='—'?' · Current score':'')+(backed?' · Active bet':'');
-  return `<div id="fpGoal-${esc(id)}-${e.side||'batch'}-${esc(ordinal??token??liveEventKey(e))}" class="joint-alert-row ${backed?'backed':''} ${fresh?'goal-flash':''}" ${fresh?`data-live-pulse="${token}" data-pulse-until="${flashUntil}"`:''}><div class="dual-line"><strong>${esc(m.home)} ${esc(shownScore==='—'?'vs':shownScore)} ${esc(m.away)}</strong><span>${Number.isFinite(e.minute)?esc(Math.floor(e.minute))+'′':'—'}</span></div><div class="dual-line dual-sub"><span>${fresh?'<span data-goal-new>NEW · </span>':''}${esc(sub)}</span><span data-goal-age="${at??''}" data-estimated="${estimated?1:0}">${estimated&&Number.isFinite(at)?'~ ':''}${relativeLiveAge(at,now)}</span></div></div>`;
+  const text=red?(team||'Team')+' red card'+(e.player?' · '+e.player:''):team?team+' goal'+(e.scorer?' · '+e.scorer:''): 'Score updated · scoring order unavailable';
+  const sub=text+(!red&&provisional?' · Scorer pending':'')+(!red&&score==='—'?' · Current score':'')+(backed?' · Active bet':'');
+  return `<div id="fpGoal-${red?'red-':''}${esc(id)}-${e.side||'batch'}-${esc(ordinal??token??liveEventKey(e))}" class="joint-alert-row ${backed?'backed':''} ${red?'fp-event-red':''} ${fresh?(red?'red-flash':'goal-flash'):''}" ${fresh?`data-live-pulse="${token}" data-pulse-until="${flashUntil}"`:''}><div class="dual-line"><strong>${esc(m.home)} ${esc(shownScore==='—'?'vs':shownScore)} ${esc(m.away)}</strong><span>${Number.isFinite(e.minute)?esc(Math.floor(e.minute))+'′':'—'}</span></div><div class="dual-line dual-sub"><span>${fresh?'<span data-goal-new>NEW · </span>':''}${red?'<span class="fp-event-red-icon" aria-hidden="true"></span>':''}${esc(sub)}</span><span data-goal-age="${at??''}" data-estimated="${estimated?1:0}">${estimated&&Number.isFinite(at)?'~ ':''}${relativeLiveAge(at,now)}</span></div></div>`;
  }).join('')}</div>`:'';
  fpPatchLive(root,html);fpSyncLivePulses(root);
 }
@@ -5312,11 +5429,12 @@ renderRecentGoals=function(matches){const now=Date.now();fpPaintRecentGoals(live
 // Feed hook runs as soon as each verified league response / individual detail response arrives.
 window.fpLiveScoreArrived=function(matches,st=null){
  try{
-  const now=Date.now();let changed=false,detailsChanged=false;
-  for(const m of matches){changed=fpObserveScore(m,now)||changed;if(st)detailsChanged=fpReconcileGoalDetails(m,st,now)||detailsChanged;}
-  if((changed||detailsChanged)&&!$('live').hidden&&state.liveScheduleFilter==='live'){
+  const now=Date.now();let changed=false,detailsChanged=false,redChanged=false;
+  for(const m of matches){changed=fpObserveScore(m,now)||changed;if(st){detailsChanged=fpReconcileGoalDetails(m,st,now)||detailsChanged;redChanged=fpReconcileRedDetails(m,st,now)||redChanged;}}
+  if((changed||detailsChanged||redChanged)&&!$('live').hidden&&state.liveScheduleFilter==='live'){
    fpPaintRecentGoals(liveGoalRows([],now),now);
-   if(changed)fpRenderMyLiveBets(now);
+   if(changed||redChanged)fpRenderMyLiveBets(now);
+   if(redChanged){const active=new Map((state.liveMatches||[]).map(m=>[eventId(m),m]));for(const m of matches)if(isLive(m)&&!isFinished(m))active.set(eventId(m),m);renderRecentRedCards([...active.values()].filter(m=>(!state.liveLeagueFilter||state.liveLeagueFilter==='all'||m.leagueId===state.liveLeagueFilter)&&!isHiddenLive(m)));}
   }
  }catch(e){console.warn('Live goal/watchlist update unavailable',e);}
 };
@@ -5407,7 +5525,7 @@ function fpRenderMyLiveBets(now=Date.now()){
   const preText=percent(r.pre)+' → '+percent(r.p);
   const matchMinute=r.stale?'—':/half.?time/i.test(m.statusName||'')?'HT':Number.isFinite(r.minute)?Math.floor(r.minute)+'′':'—';
   const label=r.label+(r.count>1?' · '+r.count+' bets':'')+(r.notice?' · '+r.notice:'');
-  return '<details id="fpWatch-'+esc(r.key)+'" class="fp-watch-item"><summary class="fp-watch-grid fp-watch-row '+(fresh?'fp-watch-pulse fp-watch-'+flash.impact:'')+'" '+(fresh?'data-live-pulse="'+flash.token+'" data-pulse-until="'+flash.until+'"':'')+'><span class="fp-watch-prob">'+percent(r.p)+'</span><span class="fp-watch-team">'+esc(m.home)+' – '+esc(m.away)+'<small>'+esc(label)+'</small></span><strong class="fp-watch-score">'+esc(score)+'</strong><span class="fp-watch-min">'+esc(matchMinute)+'</span><span class="fp-watch-arrow">›</span></summary><div class="fp-watch-expand">'+detail('Pre-match → live',preText)+(latest?detail('Latest observed goal',latest):'')+detail('Next-goal pressure',leanText)+detail('Cash-out offer','Unavailable from ESPN')+'<button type="button" class="btn secondary small" data-fp-watch-open="'+esc(r.id)+'">View live match</button></div></details>';
+  return '<details id="fpWatch-'+esc(r.key)+'" class="fp-watch-item"><summary class="fp-watch-grid fp-watch-row '+(fresh?'fp-watch-pulse fp-watch-'+flash.impact:'')+'" '+(fresh?'data-live-pulse="'+flash.token+'" data-pulse-until="'+flash.until+'"':'')+'><span class="fp-watch-prob">'+percent(r.p)+'</span><span class="fp-watch-team">'+esc(m.home)+fpWatchRedBadge(m,'home')+' – '+esc(m.away)+fpWatchRedBadge(m,'away')+'<small>'+esc(label)+'</small></span><strong class="fp-watch-score">'+esc(score)+'</strong><span class="fp-watch-min">'+esc(matchMinute)+'</span><span class="fp-watch-arrow">›</span></summary><div class="fp-watch-expand">'+detail('Pre-match → live',preText)+(latest?detail('Latest observed goal',latest):'')+detail('Next-goal pressure',leanText)+detail('Cash-out offer','Unavailable from ESPN')+'<button type="button" class="btn secondary small" data-fp-watch-open="'+esc(r.id)+'">View live match</button></div></details>';
  }).join('');
  fpWatchPatchBody(body,html);fpSyncLivePulses(body);
 }
@@ -5424,10 +5542,10 @@ renderLive=function(){try{fpWatchRenderBase();}finally{window.fpRefreshLiveBetWa
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-fp-watch-open]');if(btn)fpOpenWatchedMatch(btn.dataset.fpWatchOpen);});
 setInterval(()=>{
  const now=Date.now();
- for(const el of document.querySelectorAll('[data-pulse-until]'))if(Number(el.dataset.pulseUntil)<=now){el.classList.remove('goal-flash','fp-watch-pulse','fp-watch-good','fp-watch-caution','fp-watch-bad');el.removeAttribute('data-live-pulse');el.removeAttribute('data-pulse-until');el.querySelector('[data-goal-new]')?.remove();}
+ for(const el of document.querySelectorAll('[data-pulse-until]'))if(Number(el.dataset.pulseUntil)<=now){el.classList.remove('goal-flash','red-flash','fp-watch-pulse','fp-watch-good','fp-watch-caution','fp-watch-bad');el.removeAttribute('data-live-pulse');el.removeAttribute('data-pulse-until');el.querySelector('[data-goal-new]')?.remove();}
 },1000);
 
-renderRecentRedCards=function(matches){const root=el('recentRedCards');if(!root)return;const rows=[];for(const m of matches){const st=state.liveStats[eventId(m)];if(m.feedStale||!st)continue;for(const side of ['home','away']){const n=redTotal(st,side);if(n>0)rows.push({m,side,n});}}fpPatchLive(root,rows.length?`<details class="panel joint-alert"><summary>Red cards · ${rows.reduce((s,x)=>s+x.n,0)}</summary>${rows.map(({m,side,n})=>`<div class="dual-line"><span>${esc(side==='home'?m.home:m.away)} · ${esc(m.league)}</span><span class="joint-red"><i></i>${n}</span></div>`).join('')}</details>`:'');};
+renderRecentRedCards=function(matches){const root=el('recentRedCards');if(!root)return;const rows=[];for(const m of matches){if(!isLive(m)||isFinished(m))continue;const counts=fpRedCountsFor(m);for(const side of ['home','away']){const n=counts[side];if(n>0)rows.push({m,side,n});}}fpPatchLive(root,rows.length?`<details class="panel joint-alert"><summary>Red cards · ${rows.reduce((s,x)=>s+x.n,0)}</summary>${rows.map(({m,side,n})=>`<div class="dual-line"><span>${esc(side==='home'?m.home:m.away)} · ${esc(m.league)}</span><span class="joint-red"><i></i>${n}</span></div>`).join('')}</details>`:'');};
 setInterval(()=>{if(el('live')?.hidden)return;for(const x of document.querySelectorAll('[data-goal-age]')){const at=x.dataset.goalAge===''?null:Number(x.dataset.goalAge);x.textContent=(x.dataset.estimated==='1'&&Number.isFinite(at)?'~ ':'')+relativeLiveAge(at);}},15000);
 
 // Harmonise the remaining active views, without touching historical records or actual money values.
@@ -5802,5 +5920,16 @@ fp3StorageReady=fp3RestoreStorage().then(async()=>{await aiRestore();await Promi
 @keyframes fpWatchRed{50%{border-color:#f87171;box-shadow:0 0 10px #f8717180}}
 @media(prefers-reduced-motion:reduce){#fpLiveBetWatch .fp-watch-pulse{animation:none;border-color:#61e7b1}#fpLiveBetWatch .fp-watch-caution{border-color:#f7bf68}#fpLiveBetWatch .fp-watch-bad{border-color:#f87171}}
 @media(max-width:400px){#live #fpLiveBetWatch{padding:10px}#fpLiveBetWatch .fp-watch-grid{grid-template-columns:40px minmax(0,1fr) 34px 28px 9px;gap:4px}}
+
+
+
+.fp-fixture-odds{display:grid;grid-template-columns:auto repeat(3,1fr);align-items:center;gap:8px;margin:2px 0;color:#aab1c4;font-size:11px;line-height:1.35;white-space:nowrap}
+.fp-fixture-odds span:not(:first-child){text-align:center}.fp-fixture-odds b{font-weight:600;color:#e6e9f1;margin-left:3px}
+#test .mt-ai-note{font-size:11px!important;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 7px;min-height:0}
+.fp-event-red-icon,.fp-watch-red i{display:inline-block;width:7px;height:10px;background:#f77780;border-radius:1px;vertical-align:-1px;flex-shrink:0}
+.fp-event-red-icon{margin-right:5px}.fp-watch-red{display:inline-flex;gap:2px;align-items:center;margin-left:4px;white-space:nowrap;vertical-align:baseline}.fp-watch-red b{font-size:10px;color:#f77780;font-weight:600}
+.fp-event-red.red-flash{animation:fpRedPulse 1.2s ease-in-out 4}@keyframes fpRedPulse{50%{border-color:#f77780;box-shadow:0 0 8px #f7778065}}
+@media(prefers-reduced-motion:reduce){.fp-event-red.red-flash{animation:none;border-color:#f77780}}
+@media(max-width:400px){.fp-fixture-odds{gap:4px;font-size:10px}}
 
 </style></body></html>
